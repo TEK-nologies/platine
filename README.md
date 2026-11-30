@@ -28,7 +28,7 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 | **La Scène** | Les paroles en plein écran (⌃⌥L) sur la pochette floutée qui dérive : défilement façon Musique (cliquez une ligne pour y aller), constellations où tout le morceau devient une carte du ciel, ou karaoké géant qui bat au rythme. |
 | **Écran verrouillé** | Un vinyle qui tourne et les paroles, placés entre l'heure et le mot de passe de macOS, sans doubler le lecteur d'Apple (expérimental). |
 | **Face Unlock** | Déverrouillage par la webcam, avec anneau façon Face ID, enregistrement guidé et contrôle anti-photo (expérimental, voir [Sécurité](#sécurité)). |
-| **Avec macOS** | Actions dans l'app Raccourcis, Siri et Spotlight (« Qu'est-ce qui passe ? », lecture/pause, suivant, minuterie de sommeil) ; raccourcis clavier ⌃⌥P (île) et ⌃⌥Espace (lecture/pause) ; carte « J'écoute » partagée avec le menu de partage d'Apple (Messages, AirDrop…) ; décalage des paroles mémorisé pour chaque morceau ; `now-playing.json` mis à jour en direct pour vos scripts (tmux, SketchyBar…). |
+| **Avec macOS** | Actions dans l'app Raccourcis, Siri et Spotlight (« Qu'est-ce qui passe ? », lecture/pause, suivant, minuterie de sommeil) ; raccourcis clavier ⌃⌥P (île) et ⌃⌥Espace (lecture/pause) ; carte « J'écoute » partagée avec le menu de partage d'Apple (Messages, AirDrop…) ; décalage des paroles mémorisé pour chaque morceau, et calé automatiquement sur la voix à la première écoute ; `now-playing.json` mis à jour en direct pour vos scripts (tmux, SketchyBar…). |
 | **Et aussi** | Beat Glow (contour de l'écran au rythme), sons du clavier, journal d'écoute, liens `platine://` pour Raycast/Alfred. |
 
 <p align="center">
@@ -92,6 +92,7 @@ Chaque problème indique **qui est en cause** : Platine, un réglage de macOS, l
 | Module | Fichiers | Technique |
 |---|---|---|
 | Morceau en cours | `Music/MusicController.swift` | AppleScript (une file et un délai de 2 s par app pour ne jamais bloquer) + notifications de Spotify/Musique ; vidéos YouTube lues dans les onglets des navigateurs, commandées par les touches multimédia |
+| Calage auto des paroles | `Music/LyricsAutoSync.swift` | Énergie de la bande des voix (300–3000 Hz, 20 mesures/s, jamais de son enregistré) corrélée aux débuts de mots et aux silences entre les lignes ; appliqué seulement si le pic est net et confirmé par les deux moitiés de l'écoute |
 | Paroles | `Music/LyricsStore.swift`, `Views/LyricsView.swift` | API publique [LRCLIB](https://lrclib.net). Gère le LRC « enrichi » (temps de chaque mot) ; sinon chaque mot reçoit une durée estimée d'après ses syllabes et la ponctuation. Cache disque plafonné |
 | Rythme | `Music/AudioLevelMonitor.swift` | « Process tap » Core Audio (macOS 14.2), actif seulement pendant la lecture |
 | Île | `Island/` | Fenêtre `NSPanel` sans bordure au-dessus de la barre des menus ; agrandie juste avant chaque animation SwiftUI puis réduite à la taille de l'île, pour que les clics passent à côté et que le Mac ne recompose pas une grande fenêtre |

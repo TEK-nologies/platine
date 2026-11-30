@@ -208,4 +208,78 @@ final class HelperTests: XCTestCase {
         try back[0].computeDistance(&d, to: fp)
         XCTAssertEqual(d, 0, accuracy: 0.0001)
     }
+
+    // MARK: Auto-synchro des paroles
+
+    /// Morceau simulé : batterie régulière (ne doit pas tromper), bruit, et voix qui commence chaque mot
+    /// `vocalLag` s après le temps prévu par les paroles.
+    private func simulated(vocalLag: Double, voice: Bool = true, seed: UInt64 = 7, jitter: Double = 0, voiceLevel: Double = 0.06)
+        -> (onsets: [(time: Double, weight: Double)], energies: [Float]) {
+        var r = SeededRandom(seed: seed)
+        var onsets: [(time: Double, weight: Double)] = []
+        var t = 31.0
+        while t < 72 {
+            let words = 4 + Int(r.next() * 5)
+            for w in 0..<words {
+                onsets.append((t, w == 0 ? 2 : 1))
+                t += 0.22 + r.next() * 0.35
+            }
+            t += 0.6 + r.next() * 1.6
+        }
+        let step = 0.05, start = 30.0
+        var e = [Float](repeating: 0, count: 800)
+        for i in e.indices {
+            let time = start + Double(i) * step
+            var v = 0.02 + 0.01 * r.next()
+            let beat = time.truncatingRemainder(dividingBy: 0.5)
+            v += 0.05 * exp(-beat / 0.06)                       // grosse caisse
+            if voice {
+                for (n, o) in onsets.enumerated() {
+                    // Les mots (pas les débuts de ligne) sont chantés un peu à côté du temps estimé.
+                    let wobble = o.weight > 1 ? 0 : jitter * (2 * Double((n * 7919) % 101) / 100 - 1)
+                    let d = time - (o.time + vocalLag + wobble)
+                    if d >= 0 && d < 0.25 { v += voiceLevel * exp(-d / 0.12) }
+                }
+            }
+            e[i] = Float(v)
+        }
+        return (onsets, e)
+    }
+
+    func testAutoSyncFindsLateVoice() throws {
+        let s = simulated(vocalLag: 0.6)
+        let r = try XCTUnwrap(LyricsAutoSync.estimateLag(lyricOnsets: s.onsets, energies: s.energies, startPosition: 30, frameStep: 0.05))
+        XCTAssertEqual(r.lag, 0.6, accuracy: 0.051)
+    }
+
+    func testAutoSyncFindsEarlyVoice() throws {
+        let s = simulated(vocalLag: -0.45, seed: 11)
+        let r = try XCTUnwrap(LyricsAutoSync.estimateLag(lyricOnsets: s.onsets, energies: s.energies, startPosition: 30, frameStep: 0.05))
+        XCTAssertEqual(r.lag, -0.45, accuracy: 0.051)
+    }
+
+    func testAutoSyncFindsZero() throws {
+        let s = simulated(vocalLag: 0, seed: 3)
+        let r = try XCTUnwrap(LyricsAutoSync.estimateLag(lyricOnsets: s.onsets, energies: s.energies, startPosition: 30, frameStep: 0.05))
+        XCTAssertEqual(r.lag, 0, accuracy: 0.051)
+    }
+
+    /// Sans voix (batterie seule), rien ne doit être appliqué.
+    func testAutoSyncRefusesWithoutVoice() {
+        let s = simulated(vocalLag: 0, voice: false)
+        XCTAssertNil(LyricsAutoSync.estimateLag(lyricOnsets: s.onsets, energies: s.energies, startPosition: 30, frameStep: 0.05))
+    }
+
+    func testAutoSyncToleratesRoughWordTiming() throws {
+        let s = simulated(vocalLag: 0.35, seed: 21, jitter: 0.15, voiceLevel: 0.035)
+        let r = try XCTUnwrap(LyricsAutoSync.estimateLag(lyricOnsets: s.onsets, energies: s.energies, startPosition: 30, frameStep: 0.05))
+        XCTAssertEqual(r.lag, 0.35, accuracy: 0.101)
+    }
+
+    /// Paroles d'un autre morceau : ne doit rien appliquer.
+    func testAutoSyncRefusesWrongLyrics() {
+        let other = simulated(vocalLag: 0, seed: 905)
+        let mine = simulated(vocalLag: 0, seed: 1305)
+        XCTAssertNil(LyricsAutoSync.estimateLag(lyricOnsets: other.onsets, energies: mine.energies, startPosition: 30, frameStep: 0.05))
+    }
 }

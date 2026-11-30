@@ -42,6 +42,7 @@ struct IslandRootView: View {
     @ObservedObject var music = MusicController.shared
     @ObservedObject var prefs = Prefs.shared
     @ObservedObject var lyricsStore = LyricsStore.shared
+    @ObservedObject var autoSync = LyricsAutoSync.shared
 
     private var accent: Color {
         prefs.islandUseArtworkColor ? Color(nsColor: music.accentColor) : Color(hex: prefs.islandAccentHex)
@@ -420,16 +421,27 @@ struct IslandRootView: View {
     @ViewBuilder private var lyricsTimingMenu: some View {
         if prefs.lyricsEnabled && lyricsStore.status == .synced {
             Menu {
+                switch autoSync.state {
+                case .listening: Text("Calage automatique : écoute de la voix…")
+                case .applied(let ms): Text("Calé automatiquement : \(String(format: "%+.2f", ms / 1000)) s")
+                case .unsure: Text("Calage automatique : pas assez net, rien changé")
+                case .noSound: Text("Calage automatique : le son ne sort pas de ce Mac")
+                case .idle: EmptyView()
+                }
+                Button("Recaler sur la voix (40 s d'écoute)") { autoSync.recalibrate() }
+                Divider()
                 Button("Paroles en retard : les avancer de 0,25 s") { lyricsStore.nudge(250) }
                 Button("Paroles en avance : les retarder de 0,25 s") { lyricsStore.nudge(-250) }
                 if lyricsStore.songOffsetMs != 0 {
                     Divider()
                     Button("Réinitialiser pour ce morceau (\(String(format: "%+.2f", lyricsStore.songOffsetMs / 1000)) s)") {
-                        lyricsStore.songOffsetMs = 0
+                        lyricsStore.setSongOffset(0, manual: true)
                     }
                 }
             } label: {
-                Image(systemName: lyricsStore.songOffsetMs == 0 ? "text.quote" : "clock.arrow.2.circlepath")
+                Image(systemName: { if case .listening = autoSync.state { return "waveform" }
+                                    return lyricsStore.songOffsetMs == 0 ? "text.quote" : "clock.arrow.2.circlepath" }())
+                    .symbolEffect(.variableColor.iterative, isActive: { if case .listening = autoSync.state { return true }; return false }())
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.white.opacity(lyricsStore.songOffsetMs == 0 ? 0.55 : 0.9))
             }

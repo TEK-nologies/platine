@@ -174,8 +174,14 @@ final class Permissions: ObservableObject {
     private typealias RequestFn = @convention(c) (CFString, CFDictionary?, @escaping (Bool) -> Void) -> Void
     private static let tcc = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
 
+    /// Réponse brute de macOS pour l'écoute du son (0 = autorisé, 1 = refusé, autre = pas encore demandé).
+    static func audioPreflight() -> Int? {
+        guard let tcc, let sym = dlsym(tcc, "TCCAccessPreflight") else { return nil }
+        return Int(unsafeBitCast(sym, to: PreflightFn.self)("kTCCServiceAudioCapture" as CFString, nil))
+    }
+
     private static func audioState() -> State {
-        if AudioLevelMonitor.shared.isCapturing { return .granted }
+        if AudioLevelMonitor.shared.isReceiving { return .granted }
         guard let tcc, let sym = dlsym(tcc, "TCCAccessPreflight") else { return .notAsked }
         let preflight = unsafeBitCast(sym, to: PreflightFn.self)
         switch preflight("kTCCServiceAudioCapture" as CFString, nil) {

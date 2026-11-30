@@ -27,6 +27,37 @@ final class AudioLevelMonitor: ObservableObject {
     }
 
     private let state = OSAllocatedUnfairLock(initialState: Analysis())
+
+    // MARK: Enveloppe « voix » pour caler les paroles (LyricsAutoSync)
+    /// Énergie de la bande 300–3000 Hz (là où chantent les voix), par tranches de 50 ms.
+    /// Rien n'est gardé hors d'une analyse ; jamais de son enregistré, seulement ces niveaux.
+    struct VoiceFrame { let uptime: Double; let energy: Float }
+    private let voice = OSAllocatedUnfairLock(initialState: (recording: false, frames: [VoiceFrame]()))
+    // État du filtre : file audio uniquement.
+    private var bp = (x1: Float(0), x2: Float(0), y1: Float(0), y2: Float(0))
+    private var bpCoeffs: (b0: Float, b2: Float, a1: Float, a2: Float) = AudioLevelMonitor.bandPass(rate: 48000)
+    private var voiceAcc: Float = 0
+    private var voiceCount = 0
+    private var voiceStart: Double = 0
+    private var loggedVoice = false
+    private var processCalls = 0
+    /// Si le périphérique « tap seul » ne démarre pas, on réessaie accroché à la sortie audio.
+    private var useOutputClock = true
+    private var retries = 0
+
+    /// Passe-bande (biquad RBJ), centré à 1 kHz, largeur ~2,5 octaves.
+    static func bandPass(rate: Double) -> (b0: Float, b2: Float, a1: Float, a2: Float) {
+        let w0 = 2 * Double.pi * 1000 / rate
+        let alpha = sin(w0) * sinh(log(2) / 2 * 2.5 * w0 / sin(w0))
+        let a0 = 1 + alpha
+        return (Float(alpha / a0), Float(-alpha / a0), Float(-2 * cos(w0) / a0), Float((1 - alpha) / a0))
+    }
+
+    func startVoiceRecording() {
+        voice.withLock { $0 = (true, []) }
+    }
+    /// Arrête et rend les tranches enregistrées.
+    func stopVoiceRecording() -> [VoiceFrame] { voice.withLock { v in let f = v.frames; v = (false, []); return f } }
     private let ioQueue = DispatchQueue(label: "platine.audio.io", qos: .userInteractive)
     /// Création / destruction du tap : jamais sur le fil principal. La première fois, macOS attend
     /// la réponse à la demande d'autorisation audio, ce qui figerait toute l'app.
@@ -136,34 +167,70 @@ final class AudioLevelMonitor: ObservableObject {
 
     private func createTap() throws {
         // Exclure le son de Platine lui-même (sons du clavier).
-        var excluded: [AudioObjectID] = []
-        if let me = Self.ownProcessObject() { excluded.append(me) }
+        // Pas d'exclusion de Platine : sur macOS 27, exclure un processus empêche le tap de recevoir le moindre
+        // son. Les sons de l'interface sont brefs et rares, ils ne gênent pas l'analyse.
+        let excluded: [AudioObjectID] = []
 
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
         description.uuid = UUID()
         description.isPrivate = true
         try check(AudioHardwareCreateProcessTap(description, &tapID), "Création du tap")
 
-        guard let outputUID = Self.defaultOutputUID() else { throw CAError(step: "Sortie audio introuvable", status: -1) }
-        let config: [String: Any] = [
+        // Périphérique fait du seul « tap » : il suit l'horloge du son capturé. Accroché à la sortie audio
+        // (méthode habituelle), il restait à l'arrêt avec certaines sorties (écran en HDMI/DisplayPort…).
+        var config: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Platine",
             kAudioAggregateDeviceUIDKey: "local.platine.tap.\(UUID().uuidString)",
-            kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
             kAudioAggregateDeviceTapAutoStartKey: true,
-            kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID]],
             kAudioAggregateDeviceTapListKey: [[
                 kAudioSubTapDriftCompensationKey: true,
                 kAudioSubTapUIDKey: description.uuid.uuidString,
             ]],
         ]
+        if useOutputClock, let outputUID = Self.defaultOutputUID() {
+            config[kAudioAggregateDeviceMainSubDeviceKey] = outputUID
+            config[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: outputUID]]
+        }
         try check(AudioHardwareCreateAggregateDevice(config as CFDictionary, &aggregateID), "Création du périphérique")
+
+        var rate = Float64(48000)
+        var size = UInt32(MemoryLayout<Float64>.size)
+        var rateAddr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+                                                  mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        if AudioObjectGetPropertyData(aggregateID, &rateAddr, 0, nil, &size, &rate) == noErr, rate > 8000 {
+            let c = Self.bandPass(rate: rate)
+            ioQueue.async { self.bpCoeffs = c }
+        }
 
         try check(AudioDeviceCreateIOProcIDWithBlock(&ioProcID, aggregateID, ioQueue) { [weak self] _, input, _, _, _ in
             self?.process(input)
         }, "Création du flux")
         try check(AudioDeviceStart(aggregateID, ioProcID), "Démarrage")
+        let agg = aggregateID, tap = tapID
+        controlQueue.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self else { return }
+            func u32(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector) -> String {
+                var v: UInt32 = 0; var sz = UInt32(4)
+                var a = AudioObjectPropertyAddress(mSelector: sel, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+                let st = AudioObjectGetPropertyData(obj, &a, 0, nil, &sz, &v)
+                return st == noErr ? "\(v)" : "err \(st)"
+            }
+            var fmt = AudioStreamBasicDescription(); var sz = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+            var a = AudioObjectPropertyAddress(mSelector: kAudioTapPropertyFormat, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            let st = AudioObjectGetPropertyData(tap, &a, 0, nil, &sz, &fmt)
+            let running = u32(agg, kAudioDevicePropertyDeviceIsRunning) == "1" || self.processCalls > 0
+            if !running, agg == self.aggregateID, self.retries < 2 {
+                self.retries += 1
+                self.useOutputClock.toggle()
+                Diagnostics.log("Capture : aucun son reçu, nouvel essai \(self.useOutputClock ? "accroché à la sortie audio" : "sur le tap seul")")
+                self.destroyTap()
+                try? self.createTap()
+                return
+            }
+            Diagnostics.log("Capture : agrégat en marche=\(u32(agg, kAudioDevicePropertyDeviceIsRunning)), tampons reçus=\(self.processCalls), format tap=\(st == noErr ? "\(fmt.mSampleRate) Hz \(fmt.mChannelsPerFrame) canaux" : "err \(st)")")
+        }
     }
 
     private func destroyTap() {
@@ -183,18 +250,44 @@ final class AudioLevelMonitor: ObservableObject {
     /// Appelé sur la file audio à chaque tampon (~10 ms). Toute l'analyse se fait ici, une seule fois.
     private func process(_ input: UnsafePointer<AudioBufferList>) {
         let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+        processCalls += 1
+        if processCalls == 1 {
+            Diagnostics.log("Capture : tampon n°\(processCalls), \(buffers.count) canaux, \(buffers.first?.mDataByteSize ?? 0) octets, données=\(buffers.first?.mData != nil)")
+        }
         var sum: Float = 0
         var count = 0
+        let recording = voice.withLock { $0.recording }
+        var band: Float = 0
+        let c = bpCoeffs
         for buffer in buffers {
             guard let data = buffer.mData else { continue }
             let n = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
             let samples = data.assumingMemoryBound(to: Float.self)
             var i = 0
-            while i < n { sum += samples[i] * samples[i]; i += 2 }
+            while i < n {
+                let x = samples[i]
+                sum += x * x
+                if recording {
+                    let y = c.b0 * x + c.b2 * bp.x2 - c.a1 * bp.y1 - c.a2 * bp.y2
+                    bp = (x, bp.x1, y, bp.y1)
+                    band += y * y
+                }
+                i += 2
+            }
             count += (n + 1) / 2
         }
         let rms = count > 0 ? sqrt(sum / Float(count)) : 0
         let now = ProcessInfo.processInfo.systemUptime
+        if recording, count > 0 {
+            if voiceCount == 0 { voiceStart = now }
+            voiceAcc += band
+            voiceCount += count
+            if now - voiceStart >= 0.05 {
+                let frame = VoiceFrame(uptime: (voiceStart + now) / 2, energy: sqrt(voiceAcc / Float(voiceCount)))
+                voice.withLock { if $0.recording && $0.frames.count < 4000 { $0.frames.append(frame) } }
+                voiceAcc = 0; voiceCount = 0
+            }
+        }
 
         state.withLock { s in
             let dt = Float(s.lastUpdate > 0 ? min(now - s.lastUpdate, 0.1) : 0.01)
@@ -214,6 +307,9 @@ final class AudioLevelMonitor: ObservableObject {
     }
 
     // MARK: - Lecture par les vues (aucun calcul lourd ici)
+
+    /// Vrai si macOS livre réellement des tampons audio (pas seulement « capture démarrée »).
+    var isReceiving: Bool { isCapturing && processCalls > 0 }
 
     /// Vrai si du son est sorti du Mac dans les 3 dernières secondes (sert à savoir si une vidéo joue).
     var hasRecentSound: Bool {

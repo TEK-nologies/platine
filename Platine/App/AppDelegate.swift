@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         LockScreenController.shared.start()
         HotKeys.shared.start()
         NowPlayingExport.shared.start()
+        LyricsAutoSync.shared.start()
 
         Permissions.shared.refresh()
         if !Prefs.shared.welcomeDone {
@@ -57,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             case "diagnostic": openSettings(section: .mac)
             case "diary": openDiary()
             case "stage", "lyrics-stage": LyricsStageController.shared.toggle()
+            case "resync": LyricsAutoSync.shared.recalibrate()
             case "island-toggle": Prefs.shared.islandEnabled.toggle()
             case "snapshot": Snapshots.captureAll()
             case "snapshot-ui": Snapshots.captureUI()

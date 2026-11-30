@@ -74,8 +74,13 @@ final class LyricsStore: ObservableObject {
         }
     }
 
-    /// « Les paroles arrivent trop tard » → les avancer (et inversement).
-    func nudge(_ ms: Double) { songOffsetMs += ms }
+    /// « Les paroles arrivent trop tard » → les avancer (et inversement). Réglage manuel : prioritaire.
+    func nudge(_ ms: Double) { setSongOffset(songOffsetMs + ms, manual: true) }
+
+    func setSongOffset(_ ms: Double, manual: Bool) {
+        if manual { LyricsAutoSync.markManual() }
+        songOffsetMs = ms
+    }
 
     func index(at t: Double) -> Int? { Self.index(in: lines, at: t) }
 

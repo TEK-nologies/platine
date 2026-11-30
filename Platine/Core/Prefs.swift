@@ -196,6 +196,7 @@ final class Prefs: ObservableObject {
     @Published var lockLargeArtwork: Bool { didSet { d.set(lockLargeArtwork, forKey: "lockLargeArtwork") } }
     @Published var shortcutsEnabled: Bool { didSet { d.set(shortcutsEnabled, forKey: "shortcutsEnabled"); HotKeys.shared.start() } }
     @Published var exportNowPlaying: Bool { didSet { d.set(exportNowPlaying, forKey: "exportNowPlaying") } }
+    @Published var lyricsAutoSync: Bool { didSet { d.set(lyricsAutoSync, forKey: "lyricsAutoSync") } }
     @Published var stageStyle: StageStyle { didSet { d.set(stageStyle.rawValue, forKey: "stageStyle") } }
     @Published var lockStyle: LockStyle { didSet { d.set(lockStyle.rawValue, forKey: "lockStyle") } }
 
@@ -266,6 +267,7 @@ final class Prefs: ObservableObject {
             "lockCardPosition": LockCardPosition.middle.rawValue,
             "lockStyle": LockStyle.vinyl.rawValue,
             "shortcutsEnabled": true,
+            "lyricsAutoSync": true,
             "lockLargeArtwork": true,
             "faceUnlockEnabled": false,
             "faceThreshold": 0.55,
@@ -338,6 +340,7 @@ final class Prefs: ObservableObject {
         lockCardPosition = LockCardPosition(rawValue: d.string(forKey: "lockCardPosition") ?? "") ?? .middle
         shortcutsEnabled = d.bool(forKey: "shortcutsEnabled")
         exportNowPlaying = d.bool(forKey: "exportNowPlaying")
+        lyricsAutoSync = d.bool(forKey: "lyricsAutoSync")
         stageStyle = StageStyle(rawValue: d.string(forKey: "stageStyle") ?? "") ?? .scroll
         lockStyle = LockStyle(rawValue: d.string(forKey: "lockStyle") ?? "") ?? .vinyl
         lockLargeArtwork = d.bool(forKey: "lockLargeArtwork")

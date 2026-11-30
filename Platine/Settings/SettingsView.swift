@@ -261,10 +261,11 @@ private struct LyricsSettings: View {
                 SliderRow(title: "Décalage", value: $prefs.lyricsOffsetMs, range: -2000...2000, step: 50) {
                     String(format: "%+.2f s", $0 / 1000)
                 }
+                Toggle("Caler automatiquement sur la voix", isOn: $prefs.lyricsAutoSync)
                 Toggle("Sur le bureau", isOn: $prefs.lyricsOnDesktop)
                 Toggle("Sur l'écran verrouillé", isOn: $prefs.lyricsOnLockScreen)
             } footer: {
-                Text("Paroles fournies par LRCLIB (lrclib.net), une bibliothèque publique. Le décalage avance ou retarde les paroles si elles ne tombent pas juste.")
+                Text("Paroles fournies par LRCLIB (lrclib.net), une bibliothèque publique. Le décalage avance ou retarde les paroles si elles ne tombent pas juste.\n\nCalage automatique : à la première écoute d'un morceau, Platine compare pendant 40 s l'énergie de la voix (des niveaux, jamais du son enregistré) aux débuts de mots prévus, et corrige le décalage s'il est sûr de lui. Il faut l'autorisation « Enregistrement audio ». Un réglage à la main dans l'île reste prioritaire.")
             }
             Section {
                 Picker("Style de la Scène", selection: $prefs.stageStyle) {
