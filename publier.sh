@@ -14,7 +14,8 @@ ID=$(gh api user -q .id)
 git config user.name "$LOGIN"
 git config user.email "$ID+$LOGIN@users.noreply.github.com"
 if ! git rev-parse --verify -q "origin/main" >/dev/null; then
-  git commit --amend --reset-author --no-edit -q
+  # Rien n'est encore publié : les commits prennent votre compte GitHub comme auteur.
+  git rebase -q --root --exec "git commit --amend --reset-author --no-edit -q"
 fi
 
 if ! git remote get-url origin >/dev/null 2>&1; then

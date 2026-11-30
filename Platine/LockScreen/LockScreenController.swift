@@ -18,6 +18,7 @@ final class LockScreenController: ObservableObject {
     private var ticker: Timer?
     private var watchdog: Timer?
     private var activity: NSObjectProtocol?
+    private var lockPoll: Timer?
 
     func start() {
         let dnc = DistributedNotificationCenter.default()
@@ -38,6 +39,17 @@ final class LockScreenController: ObservableObject {
             .sink { [weak self] _, _ in self?.updateVisibility() }
             .store(in: &cancellables)
         prepareWindow()
+        // Filet de sécurité : macOS n'envoie pas toujours l'avis « écran verrouillé » (verrouillage par
+        // certaines touches ou par le système). On lit l'état de la session toutes les 2 s (coût négligeable).
+        let poll = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            guard let self, !self.isLocked, Self.sessionIsLocked else { return }
+            Diagnostics.log("Verrouillage détecté par la vérification de secours (aucun avis de macOS)")
+            self.locked()
+        }
+        poll.tolerance = 1
+        RunLoop.main.add(poll, forMode: .common)
+        lockPoll = poll
+        if Self.sessionIsLocked { DispatchQueue.main.async { self.locked() } }
     }
 
     /// État réel du verrouillage, lu auprès de la session (sert de filet si une notification se perd).
