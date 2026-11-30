@@ -1,0 +1,194 @@
+import XCTest
+import AppKit
+@testable import Platine
+
+final class LyricsParsingTests: XCTestCase {
+    func testParsesTimestampsAndSortsLines() {
+        let lrc = """
+        [00:12.50]Deuxième ligne
+        [00:05.00]Première ligne
+        [01:02.25]Troisième ligne
+        """
+        let lines = LyricsStore.parseLRC(lrc, duration: 120)
+        XCTAssertEqual(lines.map(\.text), ["Première ligne", "Deuxième ligne", "Troisième ligne"])
+        XCTAssertEqual(lines[0].time, 5, accuracy: 0.001)
+        XCTAssertEqual(lines[2].time, 62.25, accuracy: 0.001)
+    }
+
+    func testRepeatedTagsCreateOneLinePerTimestamp() {
+        let lines = LyricsStore.parseLRC("[00:10.00][00:40.00]Refrain", duration: 60)
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertEqual(lines.map(\.time), [10, 40])
+    }
+
+    func testIgnoresMetadataAndBlankLines() {
+        let lines = LyricsStore.parseLRC("[ar:Artiste]\n[ti:Titre]\n\n[00:01.00]Bonjour", duration: 30)
+        XCTAssertEqual(lines.map(\.text), ["Bonjour"])
+    }
+
+    func testWordTimingsStayInsideTheLine() {
+        let lines = LyricsStore.parseLRC("[00:10.00]un deux trois quatre\n[00:14.00]suite", duration: 30)
+        let words = lines[0].words
+        XCTAssertEqual(words.map(\.text), ["un", "deux", "trois", "quatre"])
+        XCTAssertEqual(words.first!.start, 10, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(words.last!.end, 14 + 0.001)
+        for (a, b) in zip(words, words.dropFirst()) {
+            XCTAssertEqual(a.end, b.start, accuracy: 0.001, "les mots doivent se suivre sans trou")
+        }
+    }
+
+    func testEmptyLineHasNoWords() {
+        let lines = LyricsStore.parseLRC("[00:03.00]\n[00:05.00]Texte", duration: 10)
+        XCTAssertTrue(lines[0].words.isEmpty)
+    }
+
+    func testIndexLookup() {
+        let lines = LyricsStore.parseLRC("[00:05.00]A\n[00:10.00]B\n[00:20.00]C", duration: 30)
+        XCTAssertNil(LyricsStore.index(in: lines, at: 2))
+        XCTAssertEqual(LyricsStore.index(in: lines, at: 5), 0)
+        XCTAssertEqual(LyricsStore.index(in: lines, at: 9.99), 0)
+        XCTAssertEqual(LyricsStore.index(in: lines, at: 10), 1)
+        XCTAssertEqual(LyricsStore.index(in: lines, at: 500), 2)
+        XCTAssertNil(LyricsStore.index(in: [], at: 3))
+    }
+}
+
+final class YouTubeTests: XCTestCase {
+    func testSplitsArtistAndTitle() {
+        let r = MusicController.parseYouTubeTitle("(3) Daft Punk - One More Time (Official Video) - YouTube")
+        XCTAssertEqual(r.artist, "Daft Punk")
+        XCTAssertEqual(r.title, "One More Time (Official Video)")
+    }
+
+    func testTitleWithoutArtist() {
+        let r = MusicController.parseYouTubeTitle("Lofi hip hop radio - YouTube")
+        XCTAssertEqual(r.artist, "YouTube")
+        XCTAssertEqual(r.title, "Lofi hip hop radio")
+    }
+
+    func testKeepsYouTubeInsideTitle() {
+        XCTAssertEqual(MusicController.parseYouTubeTitle("Best of YouTube").title, "Best of YouTube")
+    }
+
+    func testEmptyTitle() {
+        XCTAssertEqual(MusicController.parseYouTubeTitle(" - YouTube").title, "Vidéo YouTube")
+    }
+
+    func testThumbnail() {
+        XCTAssertEqual(MusicController.youTubeThumbnail(for: "https://www.youtube.com/watch?v=abc123&t=42"),
+                       "https://i.ytimg.com/vi/abc123/hqdefault.jpg")
+        XCTAssertNil(MusicController.youTubeThumbnail(for: "https://www.youtube.com/watch?list=xyz"))
+    }
+
+    func testBrowserTrackHasNoTimeline() {
+        let t = Track(title: "x", artist: "y", album: "", duration: 0, artworkURL: nil, source: .browser)
+        XCTAssertFalse(t.hasTimeline)
+    }
+}
+
+final class HelperTests: XCTestCase {
+    func testHexRoundTrip() {
+        let c = NSColor(hex: "#5D8FC7")
+        XCTAssertNotNil(c)
+        XCTAssertEqual(c?.hexString, "#5D8FC7")
+        XCTAssertNil(NSColor(hex: "pas une couleur"))
+        XCTAssertNil(NSColor(hex: "#12345"))
+    }
+
+    func testFormatTime() {
+        XCTAssertEqual(formatTime(0), "0:00")
+        XCTAssertEqual(formatTime(75.9), "1:15")
+        XCTAssertEqual(formatTime(-3), "0:00")
+        XCTAssertEqual(formatTime(.nan), "0:00")
+    }
+
+    func testAirPodsSummary() {
+        XCTAssertEqual(AirPodsInfo(name: "a", left: 80, right: 75).summary, "G 80% · D 75%")
+        XCTAssertEqual(AirPodsInfo(name: "a", single: 90).summary, "90%")
+        XCTAssertEqual(AirPodsInfo(name: "a").summary, "Connectés")
+    }
+
+    func testVividColorsStayBright() {
+        var b: CGFloat = 0, s: CGFloat = 0, h: CGFloat = 0, a: CGFloat = 0
+        ArtworkColors.vivid(NSColor(srgbRed: 0.05, green: 0.05, blue: 0.06, alpha: 1)).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        XCTAssertGreaterThanOrEqual(b, 0.85 - 0.001)
+        XCTAssertGreaterThanOrEqual(s, 0.45 - 0.001)
+    }
+
+    func testPaletteFromImageHasThreeColors() {
+        let image = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { r in
+            NSColor.red.setFill(); NSRect(x: 0, y: 0, width: 20, height: 40).fill()
+            NSColor.blue.setFill(); NSRect(x: 20, y: 0, width: 20, height: 40).fill()
+            return true
+        }
+        XCTAssertEqual(ArtworkColors.palette(from: image).count, 3)
+    }
+
+    func testSeededRandomIsDeterministic() {
+        var a = SeededRandom(seed: 42), b = SeededRandom(seed: 42)
+        for _ in 0..<20 {
+            let x = a.next()
+            XCTAssertEqual(x, b.next())
+            XCTAssertTrue((0..<1).contains(x))
+        }
+    }
+
+    func testWeatherCodes() {
+        XCTAssertEqual(WeatherService.symbol(for: 0, isDay: true), "sun.max.fill")
+        XCTAssertEqual(WeatherService.symbol(for: 0, isDay: false), "moon.stars.fill")
+        XCTAssertEqual(WeatherService.label(for: 95), "Orage")
+        XCTAssertEqual(WeatherService.label(for: 12345), "—")
+    }
+
+    func testKeychainRoundTrip() {
+        let account = "test-\(UUID().uuidString)"
+        Keychain.set(Data("secret".utf8), for: account)
+        XCTAssertEqual(Keychain.get(account), Data("secret".utf8))
+        Keychain.delete(account)
+        XCTAssertNil(Keychain.get(account))
+    }
+
+    /// Seul le cas vide est testé : un faux mot de passe compterait comme une tentative de connexion ratée.
+    func testEmptyPasswordIsRejectedWithoutAsking() {
+        XCTAssertFalse(FaceUnlockService.verifyMacPassword(""))
+    }
+
+    // MARK: - Paroles mot à mot
+
+    func testEnhancedLRCUsesExactWordTimes() {
+        let lines = LyricsStore.parseLRC("[00:10.00]<00:10.00>Hello <00:10.80>my <00:11.50>friend <00:13.00>", duration: 30)
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines[0].text, "Hello my friend")
+        XCTAssertEqual(lines[0].words.map(\.text), ["Hello", "my", "friend"])
+        XCTAssertEqual(lines[0].words[1].start, 10.8, accuracy: 0.001)
+        XCTAssertEqual(lines[0].words[2].end, 13.0, accuracy: 0.001)
+    }
+
+    func testOffsetTagShiftsLines() {
+        let lines = LyricsStore.parseLRC("[offset:+500]\n[00:10.00]Texte", duration: 30)
+        XCTAssertEqual(lines.first?.time ?? 0, 9.5, accuracy: 0.001)
+    }
+
+    func testEstimatedWordsFollowSyllablesAndStayInLine() {
+        let words = LyricsStore.estimateWords("je t'attendrai toujours", start: 5, next: 20)
+        XCTAssertEqual(words.count, 3)
+        // « t'attendrai » (3 syllabes) dure plus longtemps que « je » (1).
+        XCTAssertGreaterThan(words[1].end - words[1].start, words[0].end - words[0].start)
+        XCTAssertLessThanOrEqual(words.last!.end, 20)
+        // Débit chanté réaliste : la ligne ne s'étire pas sur les 15 s d'écart.
+        XCTAssertLessThan(words.last!.end, 8)
+    }
+
+    func testSyllableCount() {
+        XCTAssertEqual(LyricsStore.syllables("chante"), 1)
+        XCTAssertEqual(LyricsStore.syllables("musique"), 2)
+        XCTAssertEqual(LyricsStore.syllables("愛してる"), 4)
+    }
+
+    // MARK: - Ce Mac
+
+    func testFriendlyCameraName() {
+        XCTAssertEqual(SystemInfo.friendlyCameraName("USB Camera VID:1133 PID:2075"), "Webcam Logitech (USB Camera VID:1133 PID:2075)")
+        XCTAssertEqual(SystemInfo.friendlyCameraName("Caméra FaceTime HD"), "Caméra FaceTime HD")
+    }
+}

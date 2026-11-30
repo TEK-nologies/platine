@@ -1,0 +1,12 @@
+# Produits de compilation
+build/
+Platine.app
+Platine.xcodeproj/
+*.zip
+DerivedData/
+.DS_Store
+xcuserdata/
+
+# Fichiers locaux
+.claude/
+Captures/

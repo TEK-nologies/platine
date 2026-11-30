@@ -1,0 +1,91 @@
+name: Platine
+options:
+  bundleIdPrefix: local.platine
+  deploymentTarget:
+    macOS: "14.2"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.2"
+    # Signature ad hoc par défaut : compile sur n'importe quel Mac, sans compte développeur.
+    # build.sh utilise votre certificat « Apple Development » s'il en trouve un (autorisations conservées entre versions).
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+targets:
+  Platine:
+    type: application
+    platform: macOS
+    sources:
+      - path: Platine
+    info:
+      path: Platine/Info.plist
+      properties:
+        CFBundleDisplayName: Platine
+        CFBundleDevelopmentRegion: fr
+        CFBundleLocalizations: [fr]
+        CFBundleShortVersionString: "1.2"
+        CFBundleVersion: "3"
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.music
+        NSHumanReadableCopyright: Projet open source indépendant (licence MIT).
+        CFBundleIconFile: AppIcon
+        CFBundleURLTypes:
+          - CFBundleURLName: local.platine.app
+            CFBundleURLSchemes: [platine]
+        NSAppleEventsUsageDescription: Platine lit le morceau en cours dans Spotify, Musique ou une vidéo YouTube de votre navigateur, et pilote la lecture.
+        NSAudioCaptureUsageDescription: Platine écoute le son du Mac pour animer l'île et le contour de l'écran au rythme de la musique. Rien n'est enregistré ni envoyé.
+        NSCameraUsageDescription: Platine utilise la caméra pour Face Unlock et le miroir de l'île, seulement quand vous les utilisez. Aucune image n'est enregistrée.
+        NSBluetoothAlwaysUsageDescription: Platine affiche vos AirPods et leur batterie dans l'île quand ils se connectent.
+        NSCalendarsFullAccessUsageDescription: Platine affiche vos prochains événements dans l'île.
+        NSLocationUsageDescription: Platine affiche la météo de l'endroit où vous êtes.
+        NSLocationWhenInUseUsageDescription: Platine affiche la météo de l'endroit où vous êtes.
+    entitlements:
+      path: Platine/Platine.entitlements
+      properties:
+        com.apple.security.automation.apple-events: true
+        com.apple.security.device.audio-input: true
+        com.apple.security.device.camera: true
+        com.apple.security.device.bluetooth: true
+        com.apple.security.personal-information.calendars: true
+        com.apple.security.personal-information.location: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.platine.app
+        PRODUCT_NAME: Platine
+        ENABLE_APP_SANDBOX: NO
+        COMBINE_HIDPI_IMAGES: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+      configs:
+        Release:
+          # Binaire universel : Mac Apple Silicon et Mac Intel.
+          ARCHS: "arm64 x86_64"
+          ONLY_ACTIVE_ARCH: NO
+  PlatineTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: PlatineTests
+    dependencies:
+      - target: Platine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.platine.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Platine.app/Contents/MacOS/Platine"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Platine:
+    build:
+      targets:
+        Platine: all
+        PlatineTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [PlatineTests]
+    archive:
+      config: Release

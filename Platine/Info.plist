@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Platine</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>local.platine.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>platine</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Platine lit le morceau en cours dans Spotify, Musique ou une vidéo YouTube de votre navigateur, et pilote la lecture.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Platine écoute le son du Mac pour animer l'île et le contour de l'écran au rythme de la musique. Rien n'est enregistré ni envoyé.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Platine affiche vos AirPods et leur batterie dans l'île quand ils se connectent.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Platine affiche vos prochains événements dans l'île.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Platine utilise la caméra pour Face Unlock et le miroir de l'île, seulement quand vous les utilisez. Aucune image n'est enregistrée.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Projet open source indépendant (licence MIT).</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Platine affiche la météo de l'endroit où vous êtes.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Platine affiche la météo de l'endroit où vous êtes.</string>
+</dict>
+</plist>
