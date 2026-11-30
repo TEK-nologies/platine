@@ -1,134 +1,139 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="Icône de Platine"></p>
+<p align="center"><img src="docs/icon.png" width="128" alt="Platine icon"></p>
 
 <h1 align="center">Platine</h1>
 
 <p align="center">
-Votre musique dans l'encoche, sur le bureau et sur l'écran verrouillé du Mac.<br>
-Gratuit, open source, sans compte ni pistage.
+Your music in the notch, on the desktop and on the lock screen of your Mac.<br>
+Free, open source, no account, no tracking.
 </p>
 
+<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
+
 <p align="center">
-macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouTube du navigateur
+macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTube videos in your browser
 </p>
 
 ---
 
-> **Projet indépendant.** Platine est une app écrite de zéro en Swift. Elle n'est ni affiliée à Needle, ni à Apple,
-> ni à Spotify, et ne contient aucun code, aucune image ni aucune ressource d'une autre application.
-> L'idée d'afficher la musique dans l'encoche existe dans beaucoup d'apps (voir [Inspirations](#inspirations)) ;
-> le fonctionnement de Platine est expliqué ci-dessous, fichier par fichier.
+> **Independent project.** Platine is written from scratch in Swift. It is not affiliated with Needle, Apple or Spotify,
+> and contains no code, images or resources from any other app. Showing music in the notch is an idea many apps share
+> (see [Inspirations](#inspirations)); how Platine works is explained below, file by file.
+>
+> **Language:** the app's interface is in French for now. Translations are welcome.
 
-## Ce que fait Platine
+## What it does
 
 | | |
 |---|---|
-| **L'île** | Une « île dynamique » dans l'encoche (ou en haut de l'écran sur un Mac sans encoche). Elle s'ouvre au survol avec des ressorts : pochette, titre, barre de progression réglable, commandes, ligne de paroles. Onglets : Agenda, Météo, Minuteur (avec arrêt de la musique à la fin), Étagère (glisser des fichiers, AirDrop), Miroir, Système. Aperçu à chaque nouveau morceau, volume et charge. |
-| **La platine** | Sur le bureau, un tourne-disque à courroie dessiné en Core Animation : poulie du moteur, plateau qui prend sa vitesse et ralentit, bras à contrepoids qui avance avec le morceau, lève-bras amorti, son du diamant qui se pose. À la souris : faire tourner le disque pour avancer/reculer, poser le bras pour aller à un moment, lever le lève-bras pour mettre en pause, 33/45 tours. |
-| **Les paroles** | Synchronisées (LRCLIB), en 5 styles dont un karaoké mot à mot. Sur le bureau elles s'effacent à l'approche de la souris pour ne jamais gêner. |
-| **La Scène** | Les paroles en plein écran (⌃⌥L) sur la pochette floutée qui dérive : défilement façon Musique (cliquez une ligne pour y aller), constellations où tout le morceau devient une carte du ciel, ou karaoké géant qui bat au rythme. |
-| **Écran verrouillé** | Un vinyle qui tourne et les paroles, placés entre l'heure et le mot de passe de macOS, sans doubler le lecteur d'Apple (expérimental). |
-| **Face Unlock** | Déverrouillage par la webcam, avec anneau façon Face ID, enregistrement guidé et contrôle anti-photo (expérimental, voir [Sécurité](#sécurité)). |
-| **Avec macOS** | Actions dans l'app Raccourcis, Siri et Spotlight (« Qu'est-ce qui passe ? », lecture/pause, suivant, minuterie de sommeil) ; raccourcis clavier ⌃⌥P (île) et ⌃⌥Espace (lecture/pause) ; carte « J'écoute » partagée avec le menu de partage d'Apple (Messages, AirDrop…) ; décalage des paroles mémorisé pour chaque morceau, et calé automatiquement sur la voix à la première écoute ; `now-playing.json` mis à jour en direct pour vos scripts (tmux, SketchyBar…). |
-| **Et aussi** | Beat Glow (contour de l'écran au rythme), sons du clavier, journal d'écoute, liens `platine://` pour Raycast/Alfred. |
+| **The island** | A "Dynamic Island" in the notch (or at the top of the screen on Macs without one). It springs open on hover: artwork, title, scrubbable progress bar, controls, current lyric line. Tabs: Calendar, Weather, Timer (can stop the music when it ends), Shelf (drop files, AirDrop), Mirror, System. Preview on every new track, volume and charging HUDs. |
+| **The turntable** | A belt-drive record player on your desktop, drawn in Core Animation: motor pulley, platter that spins up and slows down, counterweighted tonearm that moves with the song, damped cue lever, needle-drop sound. With the mouse: spin the record to scrub, drop the arm to jump to a moment, raise the cue lever to pause, 33/45 rpm. The record slides in and out of its sleeve when the song changes. |
+| **Lyrics** | Time-synced (LRCLIB), in 5 styles including word-by-word karaoke. On the desktop they fade away when your cursor gets close, so they never get in the way. |
+| **The Stage** | Full-screen lyrics (⌃⌥L) over the drifting, blurred artwork: Apple Music–style scrolling (click a line to jump there), constellations where the whole song becomes a star map, or giant karaoke that pulses with the beat. |
+| **Auto lyric sync** | On the first listen, Platine compares the energy of the vocal band with the start of each lyric word and the gaps between lines, and shifts the lyrics for that song if the result is clear. Manual nudges always win. |
+| **Lock screen** | A spinning record and the lyrics, placed between macOS's clock and password field, without duplicating Apple's player (experimental). |
+| **Face Unlock** | Unlock with the webcam: Face ID–style ring, guided enrollment and an anti-photo check (experimental, see [Security](#security)). |
+| **Built for macOS** | Shortcuts app actions, Siri and Spotlight ("What's playing?", play/pause, next, sleep timer); global hotkeys ⌃⌥P (island), ⌃⌥Space (play/pause), ⌃⌥L (Stage); "Now playing" card for Apple's share menu (Messages, AirDrop…); per-song lyric offset; a live `now-playing.json` for your scripts (tmux, SketchyBar…). |
+| **And more** | Beat Glow (screen edge glowing to the beat), keyboard sounds, listening diary, `platine://` links for Raycast/Alfred. |
 
 <p align="center">
-<img src="docs/bienvenue.png" width="420" alt="Assistant de bienvenue">
-<img src="docs/autorisations.png" width="420" alt="Autorisations">
+<img src="docs/bienvenue.png" width="420" alt="Welcome assistant">
+<img src="docs/autorisations.png" width="420" alt="Permissions">
 </p>
 
-## Installer
+## Install
 
-### Version prête à l'emploi
+### Ready-to-use build
 
-1. Téléchargez `Platine.zip` dans les [Releases](../../releases) et décompressez-le.
-2. Glissez **Platine.app** dans **Applications**.
-3. Premier lancement : l'app n'est pas notarisée par Apple (c'est un projet gratuit, sans compte développeur payant).
-   macOS affiche donc un avertissement. Ouvrez **Réglages Système › Confidentialité et sécurité**, puis **Ouvrir quand même**.
-   Ou, dans le Terminal :
+1. Download `Platine.zip` from [Releases](../../releases) and unzip it.
+2. Drag **Platine.app** into **Applications**.
+3. First launch: the app is not notarized by Apple (it's a free project without a paid developer account), so macOS
+   shows a warning. Open **System Settings › Privacy & Security** and click **Open Anyway**. Or in Terminal:
    ```bash
    xattr -dr com.apple.quarantine /Applications/Platine.app
    ```
-4. L'assistant de bienvenue détecte votre Mac (encoche ou non, caméra, lecteurs installés) et vous guide pour les autorisations.
+4. The welcome assistant detects your Mac (notch or not, camera, installed players) and walks you through permissions.
 
-### Compiler soi-même
+### Build it yourself
 
-Prérequis : Xcode et [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+Requirements: Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 
 ```bash
-git clone <ce dépôt> && cd Platine
+git clone https://github.com/Ethan187-afk/platine.git && cd platine
 ./build.sh
 cp -R Platine.app /Applications/ && open /Applications/Platine.app
 ```
 
-`build.sh` produit un binaire universel (Apple Silicon + Intel). S'il trouve un certificat « Apple Development »
-dans votre trousseau, il signe avec : macOS garde alors les autorisations d'une version à l'autre.
-Sinon il signe « ad hoc » et il faudra redonner l'autorisation Accessibilité après chaque mise à jour.
+`build.sh` produces a universal binary (Apple Silicon + Intel). If it finds an "Apple Development" certificate in your
+keychain it signs with it, so macOS keeps your permissions between versions. Otherwise it signs ad hoc and you'll need
+to grant Accessibility again after each update.
 
-Tests : `xcodebuild -project Platine.xcodeproj -scheme Platine -derivedDataPath build test`
+Tests: `xcodebuild -project Platine.xcodeproj -scheme Platine -derivedDataPath build test`
 
-## Autorisations
+## Permissions
 
-Platine ne demande que ce que vous utilisez. Tout se gère dans **Réglages › Autorisations** : chaque bouton fait
-apparaître la demande de macOS, ou ouvre directement le bon volet de Réglages Système si vous aviez refusé.
-Platine revient tout seul au premier plan dès que l'autorisation est donnée.
+Platine only asks for what you use. Everything is managed in **Settings › Permissions**: each button triggers the
+macOS prompt, or opens the right System Settings pane if you declined earlier. The page shows the real state, for
+example audio capture only counts as granted once sound actually arrives.
 
-| Autorisation | Pour quoi faire |
+| Permission | What for |
 |---|---|
-| Automatisation (Spotify, Musique) | Lire le morceau en cours et commander la lecture |
-| Enregistrement audio | Animer l'île et le Beat Glow au vrai rythme. Le son est analysé en direct, jamais enregistré |
-| Accessibilité | Sons du clavier dans toutes les apps ; Face Unlock qui tape le mot de passe |
-| Caméra | Face Unlock et le miroir, uniquement pendant leur utilisation |
-| Calendrier, Position, Bluetooth | Agenda, météo locale, batterie des AirPods |
+| Automation (Spotify, Music) | Read the current track and control playback |
+| Audio recording | Animate the island and Beat Glow to the real beat, and auto-sync lyrics. Sound is analysed live, never recorded |
+| Accessibility | Keyboard sounds in every app; Face Unlock typing your password |
+| Camera | Face Unlock and the mirror, only while you use them |
+| Calendar, Location, Bluetooth | Agenda, local weather, AirPods battery |
 
-## Un souci ?
+## Something wrong?
 
-**Réglages › Ce Mac** (ou `platine://diagnostic`) affiche votre Mac (modèle, puce, macOS), vos écrans, caméras,
-périphériques USB, sortie audio, lecteurs installés, l'état de chaque autorisation, et une liste de vérifications.
-Chaque problème indique **qui est en cause** : Platine, un réglage de macOS, le Mac lui-même, ou une autre app / le réseau.
-**Copier le rapport** donne un texte à coller dans une [issue](../../issues), sans numéro de série, nom d'utilisateur ni mot de passe.
+**Settings › This Mac** (or `platine://diagnostic`) shows your Mac (model, chip, macOS), displays, cameras, USB
+devices, audio output, installed players, the state of each permission, and a list of checks. Each problem says
+**who is responsible**: Platine, a macOS setting, the Mac itself, or another app / the network.
+**Copy report** gives you text to paste into an [issue](../../issues), with no serial number, user name or password.
 
-## Comment ça marche
+## How it works
 
-| Module | Fichiers | Technique |
+| Module | Files | Technique |
 |---|---|---|
-| Morceau en cours | `Music/MusicController.swift` | AppleScript (une file et un délai de 2 s par app pour ne jamais bloquer) + notifications de Spotify/Musique ; vidéos YouTube lues dans les onglets des navigateurs, commandées par les touches multimédia |
-| Calage auto des paroles | `Music/LyricsAutoSync.swift` | Énergie de la bande des voix (300–3000 Hz, 20 mesures/s, jamais de son enregistré) corrélée aux débuts de mots et aux silences entre les lignes ; appliqué seulement si le pic est net et confirmé par les deux moitiés de l'écoute |
-| Paroles | `Music/LyricsStore.swift`, `Views/LyricsView.swift` | API publique [LRCLIB](https://lrclib.net). Gère le LRC « enrichi » (temps de chaque mot) ; sinon chaque mot reçoit une durée estimée d'après ses syllabes et la ponctuation. Cache disque plafonné |
-| Rythme | `Music/AudioLevelMonitor.swift` | « Process tap » Core Audio (macOS 14.2), actif seulement pendant la lecture |
-| Île | `Island/` | Fenêtre `NSPanel` sans bordure au-dessus de la barre des menus ; agrandie juste avant chaque animation SwiftUI puis réduite à la taille de l'île, pour que les clics passent à côté et que le Mac ne recompose pas une grande fenêtre |
-| Platine | `Desktop/TurntableView.swift` | Calques Core Animation (rotation du disque, poulie, courroie, bras) : presque rien ne tourne sur le processeur |
-| Écran verrouillé | `LockScreen/` | Framework privé SkyLight : la fenêtre est placée dans un espace au-dessus de celui du verrouillage |
-| Face Unlock | `FaceUnlock/` | Vision (repères du visage) et empreinte calculée localement ; mot de passe vérifié par OpenDirectory puis gardé dans le Trousseau ; frappe du mot de passe via Accessibilité |
-| Raccourcis, Siri | `App/PlatineIntents.swift`, `Core/HotKey.swift` | App Intents d'Apple ; raccourcis clavier globaux par l'API Carbon (sans autorisation) |
-| Ce Mac | `Core/SystemInfo.swift`, `Core/Permissions.swift` | IOKit (modèle, USB), AVFoundation (caméras), Core Audio (sortie), TCC/AppleEvents (autorisations) |
-| Sons | `Core/UISound.swift` | Sons synthétisés au lancement (aucun fichier audio) |
-| Icône | `tools/make-icon.swift` | Dessinée en Core Graphics : `./tools/make-icon.sh` |
+| Now playing | `Music/MusicController.swift` | AppleScript (one queue and a 2 s timeout per app so nothing ever blocks) + Spotify/Music notifications; YouTube videos in browser tabs, controlled with media keys |
+| Auto lyric sync | `Music/LyricsAutoSync.swift` | Vocal-band energy (300–3000 Hz, 20 frames/s, no audio kept) correlated with word onsets and gaps between lines; applied only if the peak is clear and both halves of the listen agree |
+| Lyrics | `Music/LyricsStore.swift`, `Views/LyricsView.swift` | Public [LRCLIB](https://lrclib.net) API. Supports enhanced LRC (per-word timing); otherwise each word gets a duration estimated from its syllables and punctuation. Size-capped disk cache |
+| Beat | `Music/AudioLevelMonitor.swift` | Core Audio process tap (macOS 14.2), active only during playback, with automatic retry if the device doesn't start |
+| Island | `Island/` | Borderless `NSPanel` above the menu bar; enlarged just before each SwiftUI animation then shrunk back to the island, so clicks pass through and the Mac never composites a big window |
+| Turntable | `Desktop/TurntableView.swift` | Core Animation layers (record, pulley, belt, arm): almost nothing spins on the CPU |
+| Stage | `Views/LyricsStage.swift` | Full-screen SwiftUI window with three layouts; the constellation lays out the whole song as a sky and glides the camera along it |
+| Lock screen | `LockScreen/` | Private SkyLight framework: the window is moved to a space above the lock screen's |
+| Face Unlock | `FaceUnlock/` | Vision (face landmarks) and a locally computed feature print; password verified with OpenDirectory then stored in the Keychain; typed via Accessibility |
+| Shortcuts, Siri | `App/PlatineIntents.swift`, `Core/HotKey.swift` | Apple App Intents; global hotkeys through the Carbon API (no permission needed) |
+| This Mac | `Core/SystemInfo.swift`, `Core/Permissions.swift` | IOKit (model, USB), AVFoundation (cameras), Core Audio (output), TCC/AppleEvents (permissions) |
+| Sounds | `Core/UISound.swift` | Synthesised at launch (no audio files) |
+| Icon | `tools/make-icon.swift` | Drawn in Core Graphics: `./tools/make-icon.sh` |
 
-Consommation mesurée sur Mac mini : ~6–7 % d'un cœur en lecture (île + platine + paroles), 0–1 % en pause, ~125 Mo.
+Measured on a Mac mini: ~6–7 % of one core while playing (island + turntable + lyrics), 0–1 % when paused, ~125 MB.
 
-## Sécurité
+## Security
 
-- **Face Unlock n'est pas Face ID.** Une webcam ne voit qu'en 2D : une bonne photo ou vidéo de vous peut la tromper,
-  même avec le contrôle anti-photo (clignement ou mouvement de tête). Si votre Mac ou votre clavier a **Touch ID**, préférez-le.
-- Le mot de passe de session n'est enregistré qu'après vérification, dans le Trousseau de macOS. L'empreinte du visage
-  reste sur le Mac. Aucune image n'est enregistrée ni envoyée.
-- Écran verrouillé et luminosité reposent sur des API privées de macOS : une mise à jour peut les désactiver (l'app ne plante pas, la fonction disparaît).
+- **Face Unlock is not Face ID.** A webcam only sees in 2D: a good photo or video of you can fool it, even with the
+  anti-photo check (blink or head movement). If your Mac or keyboard has **Touch ID**, use that instead.
+- Your login password is only saved after being verified, in the macOS Keychain. The face print stays on your Mac.
+  No image is ever saved or sent.
+- The lock screen and brightness features rely on private macOS APIs: an update may disable them (the app won't
+  crash, the feature just goes away).
 
-## Vie privée
+## Privacy
 
-Pas de compte, pas de statistiques, pas de pistage. Les seules connexions réseau : LRCLIB (titre et artiste du morceau,
-pour les paroles), Open-Meteo (position approximative ou ville, pour la météo), et l'API de recherche d'iTunes
-(pochette des morceaux qui n'en ont pas).
+No account, no analytics, no tracking. The only network requests: LRCLIB (track title and artist, for lyrics),
+Open-Meteo (approximate location or chosen city, for weather), and the iTunes Search API (artwork for tracks that
+have none).
 
 ## Inspirations
 
-Des apps qui montrent qu'un Mac peut avoir son « île » : [boring.notch](https://github.com/TheBoredTeam/boring.notch),
+Apps that showed a Mac can have its own island: [boring.notch](https://github.com/TheBoredTeam/boring.notch),
 [DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit), [NotchDrop](https://github.com/Lakr233/NotchDrop),
-[LyricsX](https://github.com/ddddxxx/LyricsX), et des apps payantes comme Needle. Platine reprend des idées d'usage
-(une île dans l'encoche, des paroles, une platine), pas de code ni de ressources : tout est réécrit.
-Merci à [LRCLIB](https://lrclib.net) et [Open-Meteo](https://open-meteo.com) pour leurs API gratuites, et à
-[AudioCap](https://github.com/insidegui/AudioCap) pour avoir documenté la capture audio de macOS 14.2.
+[LyricsX](https://github.com/ddddxxx/LyricsX), and paid apps like Needle. Platine borrows usage ideas (an island in
+the notch, lyrics, a turntable), not code or assets: everything is written from scratch.
+Thanks to [LRCLIB](https://lrclib.net) and [Open-Meteo](https://open-meteo.com) for their free APIs, and to
+[AudioCap](https://github.com/insidegui/AudioCap) for documenting audio capture on macOS 14.2.
 
-## Licence
+## License
 
-[MIT](LICENSE). Spotify, Apple Music, Face ID et Touch ID sont des marques de leurs propriétaires respectifs.
+[MIT](LICENSE). Spotify, Apple Music, Face ID and Touch ID are trademarks of their respective owners.

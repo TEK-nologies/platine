@@ -10,3 +10,6 @@ xcuserdata/
 # Fichiers locaux
 .claude/
 Captures/
+
+# Textes de lancement (privés)
+lancement/
