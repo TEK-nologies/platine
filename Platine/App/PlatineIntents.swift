@@ -61,6 +61,15 @@ struct ShowIslandIntent: AppIntent {
     }
 }
 
+struct LyricsStageIntent: AppIntent {
+    static var title: LocalizedStringResource = "Paroles en grand"
+    static var description = IntentDescription("Ouvre ou ferme les paroles en plein écran (Scène).")
+    @MainActor func perform() async throws -> some IntentResult {
+        LyricsStageController.shared.toggle()
+        return .result()
+    }
+}
+
 struct PlatineShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: NowPlayingIntent(),
@@ -72,6 +81,9 @@ struct PlatineShortcuts: AppShortcutsProvider {
         AppShortcut(intent: NextTrackIntent(),
                     phrases: ["Morceau suivant dans \(.applicationName)"],
                     shortTitle: "Suivant", systemImageName: "forward.fill")
+        AppShortcut(intent: LyricsStageIntent(),
+                    phrases: ["Paroles en grand dans \(.applicationName)", "Mode scène dans \(.applicationName)"],
+                    shortTitle: "Paroles en grand", systemImageName: "music.mic")
         AppShortcut(intent: SleepTimerIntent(),
                     phrases: ["Minuterie de sommeil dans \(.applicationName)"],
                     shortTitle: "Minuterie de sommeil", systemImageName: "moon.zzz.fill")

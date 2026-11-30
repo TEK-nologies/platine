@@ -115,11 +115,22 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     // MARK: - Enregistrement
 
     private func loadEnrollment() {
-        guard let data = Keychain.get(Self.printsAccount),
-              let prints = try? NSKeyedUnarchiver.unarchivedArrayOfObjects(ofClass: VNFeaturePrintObservation.self, from: data)
-        else { enrolled = []; isEnrolled = false; return }
+        guard let data = Keychain.get(Self.printsAccount) else { enrolled = []; isEnrolled = false; return }
+        // Une empreinte Vision contient des dictionnaires imbriqués : il faut les autoriser au décodage,
+        // sinon la relecture échoue et le visage semble « oublié » à chaque lancement.
+        guard let prints = Self.decodePrints(data), !prints.isEmpty else {
+            Diagnostics.log("Face Unlock : empreintes illisibles dans le Trousseau, réenregistrez votre visage")
+            enrolled = []; isEnrolled = false; return
+        }
+        Diagnostics.log("Face Unlock : \(prints.count) empreintes chargées", key: "face-load")
         enrolled = prints
         isEnrolled = !prints.isEmpty
+    }
+
+    static func decodePrints(_ data: Data) -> [VNFeaturePrintObservation]? {
+        let classes: [AnyClass] = [NSArray.self, VNFeaturePrintObservation.self, NSDictionary.self, NSString.self,
+                                   NSNumber.self, NSData.self, NSValue.self, NSUUID.self, NSDate.self]
+        return (try? NSKeyedUnarchiver.unarchivedObject(ofClasses: classes, from: data)) as? [VNFeaturePrintObservation]
     }
 
     func startEnrollment() {

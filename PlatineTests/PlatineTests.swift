@@ -1,3 +1,5 @@
+import Vision
+import CoreImage
 import XCTest
 import AppKit
 @testable import Platine
@@ -190,5 +192,20 @@ final class HelperTests: XCTestCase {
     func testFriendlyCameraName() {
         XCTAssertEqual(SystemInfo.friendlyCameraName("USB Camera VID:1133 PID:2075"), "Webcam Logitech (USB Camera VID:1133 PID:2075)")
         XCTAssertEqual(SystemInfo.friendlyCameraName("Caméra FaceTime HD"), "Caméra FaceTime HD")
+    }
+
+    /// Les empreintes du visage doivent se relire après un redémarrage (bug : dictionnaires imbriqués refusés).
+    func testFacePrintsSurviveArchiving() throws {
+        let ci = CIImage(color: CIColor(red: 0.5, green: 0.3, blue: 0.2)).cropped(to: CGRect(x: 0, y: 0, width: 128, height: 128))
+        let cg = try XCTUnwrap(CIContext().createCGImage(ci, from: ci.extent))
+        let req = VNGenerateImageFeaturePrintRequest()
+        try VNImageRequestHandler(cgImage: cg).perform([req])
+        let fp = try XCTUnwrap(req.results?.first)
+        let data = try NSKeyedArchiver.archivedData(withRootObject: [fp], requiringSecureCoding: true)
+        let back = try XCTUnwrap(FaceUnlockService.decodePrints(data))
+        XCTAssertEqual(back.count, 1)
+        var d: Float = 1
+        try back[0].computeDistance(&d, to: fp)
+        XCTAssertEqual(d, 0, accuracy: 0.0001)
     }
 }

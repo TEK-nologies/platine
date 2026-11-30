@@ -366,7 +366,7 @@ struct IslandRootView: View {
                 Spacer().frame(height: 14)
             }
             HStack(spacing: 0) {
-                shareButton.frame(width: 44, alignment: .leading)
+                shareButton.frame(width: 60, alignment: .leading)
                 Spacer(minLength: 0)
                 HStack(spacing: 34) {
                     controlButton("backward.fill", size: 19) { music.previous() }
@@ -375,7 +375,21 @@ struct IslandRootView: View {
                     controlButton("forward.fill", size: 19) { music.next() }
                 }
                 Spacer(minLength: 0)
-                lyricsTimingMenu.frame(width: 44, alignment: .trailing)
+                HStack(spacing: 2) {
+                    lyricsTimingMenu
+                    if prefs.lyricsEnabled {
+                        Button { LyricsStageController.shared.toggle() } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.55))
+                                .frame(width: 26, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressScaleStyle())
+                        .help("Paroles en grand (⌃⌥L)")
+                    }
+                }
+                .frame(width: 60, alignment: .trailing)
             }
             .frame(height: 30)
             if prefs.islandShowLyricLine && prefs.lyricsEnabled {

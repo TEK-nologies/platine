@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         BeatGlowController.shared.start()
         LockScreenController.shared.start()
         HotKeys.shared.start()
+        NowPlayingExport.shared.start()
 
         Permissions.shared.refresh()
         if !Prefs.shared.welcomeDone {
@@ -55,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             case "welcome": openWelcome()
             case "diagnostic": openSettings(section: .mac)
             case "diary": openDiary()
+            case "stage", "lyrics-stage": LyricsStageController.shared.toggle()
             case "island-toggle": Prefs.shared.islandEnabled.toggle()
             case "snapshot": Snapshots.captureAll()
             case "snapshot-ui": Snapshots.captureUI()
@@ -84,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         add(menu, music.isPlaying ? "Pause" : "Lecture", #selector(playPause))
         add(menu, "Morceau suivant", #selector(nextTrack))
         add(menu, "Morceau précédent", #selector(previousTrack))
+        add(menu, "Paroles en grand (Scène)", #selector(openStage))
         menu.addItem(.separator())
         add(menu, "Journal d'écoute…", #selector(openDiary))
         add(menu, "Ce Mac et diagnostic…", #selector(openDiagnostic))
@@ -107,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: - Fenêtres (libérées à la fermeture pour ne rien garder en mémoire)
 
     @objc private func openSettingsMenu() { openSettings() }
+    @objc private func openStage() { LyricsStageController.shared.toggle() }
     @objc private func openDiagnostic() { openSettings(section: .mac) }
 
     func openSettings(section: SettingsSection? = nil) {

@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import AppKit
 
 /// Raccourci clavier global (API Carbon d'Apple, sans autorisation Accessibilité).
-/// ⌃⌥P : ouvrir ou fermer l'île. ⌃⌥Espace : lecture / pause.
+/// ⌃⌥P : ouvrir ou fermer l'île. ⌃⌥Espace : lecture / pause. ⌃⌥L : paroles en grand (Scène).
 final class HotKeys {
     static let shared = HotKeys()
     private var refs: [EventHotKeyRef?] = []
@@ -21,6 +21,7 @@ final class HotKeys {
             return noErr
         }, 1, &spec, nil, &handler)
         register(1, key: kVK_ANSI_P, mods: controlKey | optionKey) { IslandController.shared.toggleFromShortcut() }
+        register(3, key: kVK_ANSI_L, mods: controlKey | optionKey) { LyricsStageController.shared.toggle() }
         register(2, key: kVK_Space, mods: controlKey | optionKey) { MusicController.shared.playPause() }
     }
 

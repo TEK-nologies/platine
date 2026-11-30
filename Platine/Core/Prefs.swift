@@ -195,6 +195,8 @@ final class Prefs: ObservableObject {
     @Published var lockCardPosition: LockCardPosition { didSet { d.set(lockCardPosition.rawValue, forKey: "lockCardPosition") } }
     @Published var lockLargeArtwork: Bool { didSet { d.set(lockLargeArtwork, forKey: "lockLargeArtwork") } }
     @Published var shortcutsEnabled: Bool { didSet { d.set(shortcutsEnabled, forKey: "shortcutsEnabled"); HotKeys.shared.start() } }
+    @Published var exportNowPlaying: Bool { didSet { d.set(exportNowPlaying, forKey: "exportNowPlaying") } }
+    @Published var stageStyle: StageStyle { didSet { d.set(stageStyle.rawValue, forKey: "stageStyle") } }
     @Published var lockStyle: LockStyle { didSet { d.set(lockStyle.rawValue, forKey: "lockStyle") } }
 
     // Face Unlock
@@ -335,6 +337,8 @@ final class Prefs: ObservableObject {
         // Anciennes valeurs « top »/« bottom » (chevauchaient l'heure ou le mot de passe de macOS) → centre.
         lockCardPosition = LockCardPosition(rawValue: d.string(forKey: "lockCardPosition") ?? "") ?? .middle
         shortcutsEnabled = d.bool(forKey: "shortcutsEnabled")
+        exportNowPlaying = d.bool(forKey: "exportNowPlaying")
+        stageStyle = StageStyle(rawValue: d.string(forKey: "stageStyle") ?? "") ?? .scroll
         lockStyle = LockStyle(rawValue: d.string(forKey: "lockStyle") ?? "") ?? .vinyl
         lockLargeArtwork = d.bool(forKey: "lockLargeArtwork")
 

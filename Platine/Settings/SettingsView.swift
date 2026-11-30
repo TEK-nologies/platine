@@ -178,6 +178,13 @@ private struct GeneralSettings: View {
                 Toggle("Raccourcis clavier", isOn: $prefs.shortcutsEnabled)
                 LabeledContent("Ouvrir ou fermer l'île", value: "⌃⌥P")
                 LabeledContent("Lecture / pause", value: "⌃⌥Espace")
+                LabeledContent("Paroles en grand (Scène)", value: "⌃⌥L")
+                Toggle("Publier le morceau en cours pour les scripts (JSON)", isOn: $prefs.exportNowPlaying)
+                if prefs.exportNowPlaying {
+                    Button("Afficher now-playing.json") {
+                        NSWorkspace.shared.activateFileViewerSelecting([NowPlayingExport.fileURL])
+                    }
+                }
             } header: {
                 Text("Clavier, Raccourcis et Siri")
             } footer: {
@@ -258,6 +265,16 @@ private struct LyricsSettings: View {
                 Toggle("Sur l'écran verrouillé", isOn: $prefs.lyricsOnLockScreen)
             } footer: {
                 Text("Paroles fournies par LRCLIB (lrclib.net), une bibliothèque publique. Le décalage avance ou retarde les paroles si elles ne tombent pas juste.")
+            }
+            Section {
+                Picker("Style de la Scène", selection: $prefs.stageStyle) {
+                    ForEach(StageStyle.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                }
+                Button("Ouvrir la Scène") { LyricsStageController.shared.open() }
+            } header: {
+                Text("Paroles en grand (Scène)")
+            } footer: {
+                Text("Plein écran : défilement façon Musique d'Apple (cliquez une ligne pour y aller), constellations sur tout le morceau, ou karaoké géant qui bat au rythme. ⌃⌥L l'ouvre de n'importe où ; Échap la ferme, S change de style.")
             }
             Section("Aperçu") {
                 ZStack {
@@ -366,6 +383,7 @@ private struct FaceSettings: View {
     @ObservedObject var face = FaceUnlockService.shared
     @State private var password = ""
     @State private var passwordError = false
+    @FocusState private var passwordFocused: Bool
     @ObservedObject private var perms = Permissions.shared
     @State private var hasCamera = !SystemInfo.current().cameras.isEmpty
     private var accessibility: Bool { perms.state(.accessibility) == .granted }
@@ -409,10 +427,20 @@ private struct FaceSettings: View {
                         }
                     }
                 } else {
-                    HStack {
-                        SecureField("Mot de passe de ce Mac", text: $password)
+                    LabeledContent("Mot de passe de ce Mac") {
+                        SecureField("", text: $password, prompt: Text("Celui de votre session"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .frame(minWidth: 220, maxWidth: 280)
+                            .focused($passwordFocused)
                             .onSubmit(save)
-                        Button("Vérifier et enregistrer", action: save).disabled(password.isEmpty)
+                    }
+                    HStack {
+                        Text("Vérifié par macOS avant d'être rangé dans le Trousseau.").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Vérifier et enregistrer", action: save)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(password.isEmpty)
                     }
                     if passwordError {
                         Text("Ce n'est pas le mot de passe de cette session : rien n'a été enregistré.")

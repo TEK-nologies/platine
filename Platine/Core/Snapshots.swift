@@ -42,6 +42,7 @@ enum Snapshots {
         steps.append((0.1, { save(DesktopController.shared.lyricsWindowForSnapshot, "3-paroles") }))
         steps.append((0.1, { renderOffscreen(size: CGSize(width: 520, height: 420), "4-ecran-verrouille") }))
         steps.append((0.1, { renderFaceRings() }))
+        steps.append((0.1, { renderStages() }))
         steps.append((0.1, {
             if !wasEnabled { Prefs.shared.islandEnabled = false }
             Diagnostics.log("Captures enregistrées dans \(directory.path)")
@@ -129,6 +130,21 @@ enum Snapshots {
             renderer.scale = 1
             guard let cg = renderer.cgImage else { return }
             write(NSBitmapImageRep(cgImage: cg), name)
+        }
+    }
+
+    /// Mode Scène dans ses trois styles (rendu hors écran, 1440×900).
+    private static func renderStages() {
+        MainActor.assumeIsolated {
+            let prefs = Prefs.shared
+            let saved = prefs.stageStyle
+            for style in StageStyle.allCases {
+                prefs.stageStyle = style
+                let renderer = ImageRenderer(content: LyricsStageView(preview: true).frame(width: 1440, height: 900))
+                renderer.scale = 1
+                if let cg = renderer.cgImage { write(NSBitmapImageRep(cgImage: cg), "8-scene-\(style.rawValue)") }
+            }
+            prefs.stageStyle = saved
         }
     }
 
