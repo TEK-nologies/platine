@@ -26,8 +26,8 @@ targets:
         CFBundleDisplayName: Platine
         CFBundleDevelopmentRegion: fr
         CFBundleLocalizations: [fr]
-        CFBundleShortVersionString: "1.2"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "1.3"
+        CFBundleVersion: "4"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.music
         NSHumanReadableCopyright: Projet open source indépendant (licence MIT).
