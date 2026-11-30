@@ -189,18 +189,9 @@ struct DesktopPlayerView: View {
     }
 
     private var sleeve: some View {
-        ZStack {
-            SpinningDisc(artwork: music.artwork, size: 260, playing: music.isPlaying, rpm: prefs.desktopSpinRPM)
-                .frame(width: 280, height: 280)
-                .offset(x: music.isPlaying ? 120 : 60)
-                .animation(.spring(response: 0.8, dampingFraction: 0.8), value: music.isPlaying)
-            ArtworkView(image: music.artwork, cornerRadius: 6)
-                .frame(width: 280, height: 280)
-                .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
-                .onTapGesture { music.playPause() }
-        }
-        .offset(x: -60)   // pochette à gauche, le disque sort vers la droite sans être coupé
-        .scaleEffect(prefs.desktopScale)
+        SleeveView()
+            .offset(x: -60)   // pochette à gauche, le disque sort vers la droite sans être coupé
+            .scaleEffect(prefs.desktopScale)
     }
 
     private var cover: some View {
@@ -213,6 +204,58 @@ struct DesktopPlayerView: View {
             Text(music.track?.artist ?? "").font(.system(size: 15)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
         }
         .scaleEffect(prefs.desktopScale)
+    }
+}
+
+/// Pochette et disque : le disque sort quand la musique joue et rentre à la pause.
+/// - L'état « sorti » attend un court instant avant de changer : les lecteurs signalent parfois
+///   une pause d'une fraction de seconde entre deux morceaux, et le disque ne fait plus d'allers-retours.
+/// - Au changement de morceau, le disque rentre avec l'ancienne étiquette, change, puis ressort.
+struct SleeveView: View {
+    @ObservedObject var music = MusicController.shared
+    @ObservedObject var prefs = Prefs.shared
+    @State private var out = false
+    @State private var discArt: NSImage?
+    @State private var settle: DispatchWorkItem?
+    @State private var swapping = false
+
+    var body: some View {
+        ZStack {
+            SpinningDisc(artwork: discArt, size: 260, playing: music.isPlaying && out && !swapping, rpm: prefs.desktopSpinRPM)
+                .frame(width: 280, height: 280)
+                .shadow(color: .black.opacity(out ? 0.35 : 0), radius: 8, x: 4)
+                .offset(x: out && !swapping ? 128 : 12)
+                .animation(.spring(response: 0.7, dampingFraction: 0.86), value: out)
+                .animation(.easeInOut(duration: 0.42), value: swapping)
+            ArtworkView(image: music.artwork, cornerRadius: 4)
+                .frame(width: 280, height: 280)
+                .overlay(
+                    // Ouverture de la pochette et léger reflet du carton.
+                    LinearGradient(colors: [.white.opacity(0.10), .clear, .black.opacity(0.18)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .clipShape(RoundedRectangle(cornerRadius: 4)))
+                .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+                .contentShape(Rectangle())
+                .onTapGesture { UISound.play(.click); music.playPause() }
+        }
+        .onAppear {
+            discArt = music.artwork
+            out = music.isPlaying
+        }
+        .onChange(of: music.isPlaying) { _, playing in
+            settle?.cancel()
+            let work = DispatchWorkItem { out = music.isPlaying }
+            settle = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + (playing ? 0.15 : 0.6), execute: work)
+        }
+        .onChange(of: music.artwork) { _, art in
+            guard out else { discArt = art; return }
+            swapping = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                discArt = music.artwork
+                swapping = false
+            }
+        }
     }
 }
 

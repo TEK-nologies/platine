@@ -19,6 +19,9 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     private var cancellables = Set<AnyCancellable>()
     private let locationManager = CLLocationManager()
     private var lastLocation: CLLocation?
+    /// Nom de la ville trouvé à partir de la position (géocodage inverse d'Apple), au lieu de « Ma position ».
+    private var placeName: String?
+    private let geocoder = CLGeocoder()
 
     func start() {
         locationManager.delegate = self
@@ -48,7 +51,14 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last else { return }
         lastLocation = loc
-        fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: "Ma position")
+        fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: placeName ?? "Ici")
+        geocoder.reverseGeocodeLocation(loc) { [weak self] marks, _ in
+            guard let self, let m = marks?.first, let name = m.locality ?? m.subAdministrativeArea ?? m.name else { return }
+            DispatchQueue.main.async {
+                self.placeName = name
+                if self.current != nil { self.cityName = name }
+            }
+        }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -77,7 +87,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                 break
             default:
                 if let loc = lastLocation, Date().timeIntervalSince(loc.timestamp) < 3600 {
-                    fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: "Ma position")
+                    fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: placeName ?? "Ici")
                 } else {
                     locationManager.requestLocation()
                 }

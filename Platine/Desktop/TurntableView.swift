@@ -506,6 +506,13 @@ final class TurntableView: NSView {
         guard pr > 10 else { return }
         let renderer = ImageRenderer(content: PlatterDisc(artwork: artwork, platterSize: pr * 2, discSize: (pr - 5 * k) * 2))
         renderer.scale = window?.backingScaleFactor ?? 2
+        // Nouvelle étiquette en fondu (la pochette arrive souvent un instant après le titre).
+        if record.contents != nil {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.45
+            record.add(fade, forKey: "label")
+        }
         record.contents = renderer.cgImage
         if record.animation(forKey: "spin") == nil { installSpin(keepAngle: false) }
     }

@@ -46,6 +46,15 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     @Published private(set) var hasPassword = false
 
     var isReady: Bool { isEnrolled && hasPassword }
+    /// Ce qui empêche Face Unlock de démarrer, en clair (vide = prêt).
+    var missingSteps: [String] {
+        var m: [String] = []
+        if AVCaptureDevice.authorizationStatus(for: .video) == .denied { m.append("l'accès à la caméra") }
+        if !hasPassword { m.append("le mot de passe de session") }
+        if !isEnrolled { m.append("votre visage") }
+        if !AXIsProcessTrusted() { m.append("l'autorisation Accessibilité") }
+        return m
+    }
     /// Pour l'aperçu caméra dans l'anneau d'enregistrement.
     var captureSession: AVCaptureSession { session }
 
@@ -68,6 +77,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     private var lastFaceSeen = Date.distantPast
     private var absentSince: Date?
     private var presenceArmed = false
+    private var watchStarted = Date.distantPast
 
     private var timeoutWork: DispatchWorkItem?
 
@@ -148,6 +158,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             self.presenceArmed = false
             self.absentSince = nil
             self.lastFaceSeen = .distantPast
+            self.watchStarted = Date()
         }
         Diagnostics.log("Face Unlock : surveillance de présence (Mac verrouillé)")
         begin(.presence, timeout: nil)
@@ -327,9 +338,19 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         return request.results?.contains(where: { $0.boundingBox.width > 0.1 }) ?? false
     }
 
-    /// Absence d'au moins 4 s puis visage → scan. Rester devant le Mac en le verrouillant ne déverrouille pas.
+    /// Le scan part comme sur un iPhone : quand vous touchez le clavier ou la souris (ou le trackpad)
+    /// devant le Mac verrouillé, ou quand vous revenez après au moins 4 s d'absence.
+    /// Rester assis sans rien toucher juste après avoir verrouillé ne déverrouille donc pas.
     private func watchPresence(_ face: Bool) {
         let now = Date()
+        if !presenceArmed, now.timeIntervalSince(watchStarted) > 2.5 {
+            let anyInput = CGEventType(rawValue: ~0)!
+            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+            if idle < 1.2 {
+                presenceArmed = true
+                Diagnostics.log("Face Unlock : clavier ou souris touché, scan dès qu'un visage est vu")
+            }
+        }
         if face {
             lastFaceSeen = now
             absentSince = nil
@@ -484,6 +505,15 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             // Dernière vérification juste avant de taper.
             if let bundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier != bundleID { return }
             let source = CGEventSource(stateID: .hidSystemState)
+            // Vider le champ d'abord : la touche qui a réveillé le scan a pu y laisser un caractère.
+            for (key, flags) in [(CGKeyCode(0), CGEventFlags.maskCommand), (CGKeyCode(51), CGEventFlags())] {
+                for down in [true, false] {
+                    let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
+                    e?.flags = flags
+                    e?.post(tap: .cghidEventTap)
+                }
+            }
+            usleep(30_000)
             for unit in password.utf16 {
                 var c = unit
                 for down in [true, false] {

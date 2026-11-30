@@ -25,9 +25,10 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 | **L'île** | Une « île dynamique » dans l'encoche (ou en haut de l'écran sur un Mac sans encoche). Elle s'ouvre au survol avec des ressorts : pochette, titre, barre de progression réglable, commandes, ligne de paroles. Onglets : Agenda, Météo, Minuteur (avec arrêt de la musique à la fin), Étagère (glisser des fichiers, AirDrop), Miroir, Système. Aperçu à chaque nouveau morceau, volume et charge. |
 | **La platine** | Sur le bureau, un tourne-disque à courroie dessiné en Core Animation : poulie du moteur, plateau qui prend sa vitesse et ralentit, bras à contrepoids qui avance avec le morceau, lève-bras amorti, son du diamant qui se pose. À la souris : faire tourner le disque pour avancer/reculer, poser le bras pour aller à un moment, lever le lève-bras pour mettre en pause, 33/45 tours. |
 | **Les paroles** | Synchronisées (LRCLIB), en 5 styles dont un karaoké mot à mot. Sur le bureau elles s'effacent à l'approche de la souris pour ne jamais gêner. |
-| **Écran verrouillé** | Lecteur et horloge au-dessus de l'écran de verrouillage (expérimental). |
+| **Écran verrouillé** | Un vinyle qui tourne et les paroles, placés entre l'heure et le mot de passe de macOS, sans doubler le lecteur d'Apple (expérimental). |
 | **Face Unlock** | Déverrouillage par la webcam, avec anneau façon Face ID, enregistrement guidé et contrôle anti-photo (expérimental, voir [Sécurité](#sécurité)). |
-| **Et aussi** | Beat Glow (contour de l'écran au rythme), sons du clavier, journal d'écoute, liens `platine://` pour Raccourcis/Raycast/Alfred. |
+| **Avec macOS** | Actions dans l'app Raccourcis, Siri et Spotlight (« Qu'est-ce qui passe ? », lecture/pause, suivant, minuterie de sommeil) ; raccourcis clavier ⌃⌥P (île) et ⌃⌥Espace (lecture/pause) ; carte « J'écoute » partagée avec le menu de partage d'Apple (Messages, AirDrop…) ; décalage des paroles mémorisé pour chaque morceau. |
+| **Et aussi** | Beat Glow (contour de l'écran au rythme), sons du clavier, journal d'écoute, liens `platine://` pour Raycast/Alfred. |
 
 <p align="center">
 <img src="docs/bienvenue.png" width="420" alt="Assistant de bienvenue">
@@ -96,6 +97,7 @@ Chaque problème indique **qui est en cause** : Platine, un réglage de macOS, l
 | Platine | `Desktop/TurntableView.swift` | Calques Core Animation (rotation du disque, poulie, courroie, bras) : presque rien ne tourne sur le processeur |
 | Écran verrouillé | `LockScreen/` | Framework privé SkyLight : la fenêtre est placée dans un espace au-dessus de celui du verrouillage |
 | Face Unlock | `FaceUnlock/` | Vision (repères du visage) et empreinte calculée localement ; mot de passe vérifié par OpenDirectory puis gardé dans le Trousseau ; frappe du mot de passe via Accessibilité |
+| Raccourcis, Siri | `App/PlatineIntents.swift`, `Core/HotKey.swift` | App Intents d'Apple ; raccourcis clavier globaux par l'API Carbon (sans autorisation) |
 | Ce Mac | `Core/SystemInfo.swift`, `Core/Permissions.swift` | IOKit (modèle, USB), AVFoundation (caméras), Core Audio (sortie), TCC/AppleEvents (autorisations) |
 | Sons | `Core/UISound.swift` | Sons synthétisés au lancement (aucun fichier audio) |
 | Icône | `tools/make-icon.swift` | Dessinée en Core Graphics : `./tools/make-icon.sh` |

@@ -41,6 +41,7 @@ struct IslandRootView: View {
     @ObservedObject var state: IslandState
     @ObservedObject var music = MusicController.shared
     @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var lyricsStore = LyricsStore.shared
 
     private var accent: Color {
         prefs.islandUseArtworkColor ? Color(nsColor: music.accentColor) : Color(hex: prefs.islandAccentHex)
@@ -364,11 +365,17 @@ struct IslandRootView: View {
             } else {
                 Spacer().frame(height: 14)
             }
-            HStack(spacing: 34) {
-                controlButton("backward.fill", size: 19) { music.previous() }
-                controlButton(music.isPlaying ? "pause.fill" : "play.fill", size: 27) { music.playPause() }
-                    .contentTransition(.symbolEffect(.replace))
-                controlButton("forward.fill", size: 19) { music.next() }
+            HStack(spacing: 0) {
+                shareButton.frame(width: 44, alignment: .leading)
+                Spacer(minLength: 0)
+                HStack(spacing: 34) {
+                    controlButton("backward.fill", size: 19) { music.previous() }
+                    controlButton(music.isPlaying ? "pause.fill" : "play.fill", size: 27) { music.playPause() }
+                        .contentTransition(.symbolEffect(.replace))
+                    controlButton("forward.fill", size: 19) { music.next() }
+                }
+                Spacer(minLength: 0)
+                lyricsTimingMenu.frame(width: 44, alignment: .trailing)
             }
             .frame(height: 30)
             if prefs.islandShowLyricLine && prefs.lyricsEnabled {
@@ -376,6 +383,46 @@ struct IslandRootView: View {
                     .lineLimit(1)
                     .frame(height: 20)
             }
+        }
+    }
+
+    /// Partager le morceau (image « J'écoute ») avec le menu de partage de macOS.
+    @ViewBuilder private var shareButton: some View {
+        if let t = music.track {
+            ShareLink(item: NowPlayingShareItem(title: t.title, artist: t.artist, artwork: music.artwork, accent: accent),
+                      preview: SharePreview("\(t.title) — \(t.artist)", image: Image(nsImage: music.artwork ?? NSImage()))) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressScaleStyle())
+            .help("Partager ce morceau")
+        }
+    }
+
+    /// Paroles en avance / en retard sur CE morceau (retenu pour les prochaines écoutes).
+    @ViewBuilder private var lyricsTimingMenu: some View {
+        if prefs.lyricsEnabled && lyricsStore.status == .synced {
+            Menu {
+                Button("Paroles en retard : les avancer de 0,25 s") { lyricsStore.nudge(250) }
+                Button("Paroles en avance : les retarder de 0,25 s") { lyricsStore.nudge(-250) }
+                if lyricsStore.songOffsetMs != 0 {
+                    Divider()
+                    Button("Réinitialiser pour ce morceau (\(String(format: "%+.2f", lyricsStore.songOffsetMs / 1000)) s)") {
+                        lyricsStore.songOffsetMs = 0
+                    }
+                }
+            } label: {
+                Image(systemName: lyricsStore.songOffsetMs == 0 ? "text.quote" : "clock.arrow.2.circlepath")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(lyricsStore.songOffsetMs == 0 ? 0.55 : 0.9))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Synchroniser les paroles de ce morceau")
         }
     }
 
@@ -509,26 +556,36 @@ struct WeatherTab: View {
 
     var body: some View {
         if let current = weather.current {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 10) {
+                // Colonne de gauche : jamais tronquée (elle passe avant les prévisions).
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(weather.cityName).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+                    HStack(spacing: 3) {
+                        if prefs.weatherUseLocation {
+                            Image(systemName: "location.fill").font(.system(size: 8))
+                        }
+                        Text(weather.cityName).lineLimit(1)
+                    }
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                     HStack(spacing: 6) {
                         Image(systemName: WeatherService.symbol(for: current.code, isDay: current.isDay))
                             .symbolRenderingMode(.multicolor)
-                            .font(.system(size: 26))
-                        Text(weather.format(current.temperature)).font(.system(size: 30, weight: .semibold, design: .rounded))
+                            .font(.system(size: 24))
+                        Text(weather.format(current.temperature))
+                            .font(.system(size: 30, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .fixedSize()
                     }
-                    Text(WeatherService.label(for: current.code)).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                    Text(WeatherService.label(for: current.code))
+                        .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
-                Spacer()
-                ForEach(weather.hourly.prefix(6)) { h in
-                    VStack(spacing: 5) {
-                        Text(h.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted))) + "h")
-                            .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.55))
-                        Image(systemName: WeatherService.symbol(for: h.code, isDay: h.isDay))
-                            .symbolRenderingMode(.multicolor).font(.system(size: 14))
-                        Text(weather.format(h.temperature)).font(.system(size: 11, weight: .semibold))
-                    }
+                .frame(minWidth: 120, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
+                Spacer(minLength: 6)
+                // Prévisions : autant d'heures que la place le permet.
+                ViewThatFits(in: .horizontal) {
+                    hourly(6); hourly(5); hourly(4); hourly(3)
                 }
             }
             .foregroundStyle(.white)
@@ -536,6 +593,25 @@ struct WeatherTab: View {
             Text(weather.error ?? "Chargement de la météo…")
                 .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+extension WeatherTab {
+    fileprivate func hourly(_ n: Int) -> some View {
+        HStack(spacing: 4) {
+            ForEach(weather.hourly.prefix(n)) { h in
+                VStack(spacing: 5) {
+                    Text(h.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted))))
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1).fixedSize()
+                    Image(systemName: WeatherService.symbol(for: h.code, isDay: h.isDay))
+                        .symbolRenderingMode(.multicolor).font(.system(size: 14))
+                        .frame(height: 18)
+                    Text(weather.format(h.temperature)).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                }
+                .frame(width: 36)
+            }
         }
     }
 }

@@ -82,10 +82,25 @@ enum ClockStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// Position sur l'écran verrouillé. macOS y met déjà l'heure et son propre lecteur en haut,
+/// votre photo et le mot de passe en bas : Platine se place dans l'espace libre entre les deux.
 enum LockCardPosition: String, CaseIterable, Identifiable {
-    case top, bottom
+    case middle, low
     var id: String { rawValue }
-    var label: String { self == .top ? "En haut" : "En bas" }
+    var label: String { self == .middle ? "Au centre" : "Juste au-dessus de votre photo" }
+}
+
+/// Ce que Platine ajoute à l'écran verrouillé.
+enum LockStyle: String, CaseIterable, Identifiable {
+    case lyrics, vinyl, card
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .lyrics: return "Paroles seulement"
+        case .vinyl: return "Vinyle et paroles"
+        case .card: return "Lecteur complet"
+        }
+    }
 }
 
 enum KeySoundProfile: String, CaseIterable, Identifiable {
@@ -179,6 +194,8 @@ final class Prefs: ObservableObject {
     @Published var clockStyle: ClockStyle { didSet { d.set(clockStyle.rawValue, forKey: "clockStyle") } }
     @Published var lockCardPosition: LockCardPosition { didSet { d.set(lockCardPosition.rawValue, forKey: "lockCardPosition") } }
     @Published var lockLargeArtwork: Bool { didSet { d.set(lockLargeArtwork, forKey: "lockLargeArtwork") } }
+    @Published var shortcutsEnabled: Bool { didSet { d.set(shortcutsEnabled, forKey: "shortcutsEnabled"); HotKeys.shared.start() } }
+    @Published var lockStyle: LockStyle { didSet { d.set(lockStyle.rawValue, forKey: "lockStyle") } }
 
     // Face Unlock
     @Published var faceUnlockEnabled: Bool { didSet { d.set(faceUnlockEnabled, forKey: "faceUnlockEnabled") } }
@@ -244,7 +261,9 @@ final class Prefs: ObservableObject {
             "lockEnabled": true,
             "lockShowClock": false,
             "clockStyle": ClockStyle.glass.rawValue,
-            "lockCardPosition": LockCardPosition.bottom.rawValue,
+            "lockCardPosition": LockCardPosition.middle.rawValue,
+            "lockStyle": LockStyle.vinyl.rawValue,
+            "shortcutsEnabled": true,
             "lockLargeArtwork": true,
             "faceUnlockEnabled": false,
             "faceThreshold": 0.55,
@@ -313,7 +332,10 @@ final class Prefs: ObservableObject {
         lockEnabled = d.bool(forKey: "lockEnabled")
         lockShowClock = d.bool(forKey: "lockShowClock")
         clockStyle = ClockStyle(rawValue: d.string(forKey: "clockStyle") ?? "") ?? .glass
-        lockCardPosition = LockCardPosition(rawValue: d.string(forKey: "lockCardPosition") ?? "") ?? .bottom
+        // Anciennes valeurs « top »/« bottom » (chevauchaient l'heure ou le mot de passe de macOS) → centre.
+        lockCardPosition = LockCardPosition(rawValue: d.string(forKey: "lockCardPosition") ?? "") ?? .middle
+        shortcutsEnabled = d.bool(forKey: "shortcutsEnabled")
+        lockStyle = LockStyle(rawValue: d.string(forKey: "lockStyle") ?? "") ?? .vinyl
         lockLargeArtwork = d.bool(forKey: "lockLargeArtwork")
 
         faceUnlockEnabled = d.bool(forKey: "faceUnlockEnabled")

@@ -47,8 +47,35 @@ final class LyricsStore: ObservableObject {
 
     /// Position utilisée pour les paroles (avec le décalage réglable).
     var position: Double {
-        MusicController.shared.currentPosition + Prefs.shared.lyricsOffsetMs / 1000
+        MusicController.shared.currentPosition + (Prefs.shared.lyricsOffsetMs + songOffsetMs) / 1000
     }
+
+    // MARK: Décalage mémorisé pour chaque morceau
+
+    private static let songOffsetsKey = "lyricsSongOffsets"
+    private static func songKey(_ t: Track?) -> String? {
+        guard let t else { return nil }
+        return "\(t.artist.lowercased())|\(t.title.lowercased())"
+    }
+
+    /// Décalage propre au morceau en cours (en plus du réglage général), retenu pour la prochaine écoute.
+    var songOffsetMs: Double {
+        get {
+            guard let k = Self.songKey(MusicController.shared.track),
+                  let d = UserDefaults.standard.dictionary(forKey: Self.songOffsetsKey) as? [String: Double] else { return 0 }
+            return d[k] ?? 0
+        }
+        set {
+            guard let k = Self.songKey(MusicController.shared.track) else { return }
+            var d = (UserDefaults.standard.dictionary(forKey: Self.songOffsetsKey) as? [String: Double]) ?? [:]
+            d[k] = abs(newValue) < 1 ? nil : max(-5000, min(5000, newValue))
+            UserDefaults.standard.set(d, forKey: Self.songOffsetsKey)
+            objectWillChange.send()
+        }
+    }
+
+    /// « Les paroles arrivent trop tard » → les avancer (et inversement).
+    func nudge(_ ms: Double) { songOffsetMs += ms }
 
     func index(at t: Double) -> Int? { Self.index(in: lines, at: t) }
 

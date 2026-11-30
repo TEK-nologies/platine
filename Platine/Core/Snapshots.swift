@@ -97,13 +97,36 @@ enum Snapshots {
         write(rep, name)
     }
 
+    /// Écran entier, réduit de moitié : zones réservées par macOS (heure + lecteur d'Apple en haut,
+    /// photo + mot de passe en bas) en gris, et la fenêtre de Platine à sa vraie place.
     private static func renderOffscreen(size: CGSize, _ name: String) {
-        // Toujours appelé depuis la file principale (étapes planifiées sur DispatchQueue.main).
         MainActor.assumeIsolated {
-            let renderer = ImageRenderer(content: LockScreenView(preview: true)
-                .frame(width: size.width, height: size.height)
-                .background(LinearGradient(colors: [.indigo, .black], startPoint: .top, endPoint: .bottom)))
-            renderer.scale = 2
+            let screen = NSScreen.main ?? NSScreen.screens[0]
+            let f = screen.frame
+            let w = LockScreenController.shared.lockFrame
+            let k: CGFloat = 0.5
+            let zone = { (text: String) in
+                RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.18))
+                    .overlay(Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.8)))
+            }
+            let board = ZStack(alignment: .topLeading) {
+                LinearGradient(colors: [.indigo, .purple, .black], startPoint: .top, endPoint: .bottom)
+                zone("macOS : date, heure, lecteur d'Apple")
+                    .frame(width: 520 * k * 1.4, height: f.height * 0.3 * k)
+                    .offset(x: (f.width / 2 - 520 * 0.7) * k, y: f.height * 0.06 * k)
+                zone("macOS : votre photo, mot de passe")
+                    .frame(width: 320 * k, height: f.height * 0.14 * k)
+                    .offset(x: (f.width / 2 - 160) * k, y: f.height * 0.80 * k)
+                LockScreenView(preview: true)
+                    .frame(width: w.width, height: w.height)
+                    .overlay(Rectangle().stroke(.yellow.opacity(0.6), style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
+                    .scaleEffect(k, anchor: .topLeading)
+                    .offset(x: (w.minX - f.minX) * k, y: (f.maxY - w.maxY) * k)
+            }
+            .frame(width: f.width * k, height: f.height * k, alignment: .topLeading)
+            .clipped()
+            let renderer = ImageRenderer(content: board)
+            renderer.scale = 1
             guard let cg = renderer.cgImage else { return }
             write(NSBitmapImageRep(cgImage: cg), name)
         }

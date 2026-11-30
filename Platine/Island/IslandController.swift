@@ -311,6 +311,33 @@ final class IslandController {
         }
     }
 
+    private var shortcutWork: DispatchWorkItem?
+
+    /// Raccourci clavier global : ouvre l'île sur la musique, ou la referme.
+    /// Ouverte au clavier, elle reste 6 s (ou tant que la souris est dessus).
+    func toggleFromShortcut() {
+        guard Prefs.shared.islandEnabled, !state.faceScan else { return }
+        shortcutWork?.cancel()
+        if state.mode == .expanded {
+            forcedOpen = false
+            suppressHoverUntilExit = hotRect.contains(NSEvent.mouseLocation)
+            if state.tab == .mirror { state.tab = .music }
+            setMode(restingMode)
+            return
+        }
+        peekWork?.cancel()
+        state.tab = .music
+        forcedOpen = true
+        setMode(.expanded)
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.forcedOpen, self.state.mode == .expanded, !self.state.faceScan else { return }
+            self.forcedOpen = false
+            if !self.hotRect.contains(NSEvent.mouseLocation) { self.setMode(self.restingMode) }
+        }
+        shortcutWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: work)
+    }
+
     func expandByClick() {
         guard state.mode == .compact || state.mode == .peek else { return }
         peekWork?.cancel()

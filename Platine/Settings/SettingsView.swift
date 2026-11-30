@@ -174,6 +174,15 @@ private struct GeneralSettings: View {
             } footer: {
                 Text("Petits sons discrets : clic des boutons, ouverture de l'île, diamant qui se pose sur le disque. Les autorisations et l'état de ce Mac sont dans « Autorisations » et « Ce Mac ».")
             }
+            Section {
+                Toggle("Raccourcis clavier", isOn: $prefs.shortcutsEnabled)
+                LabeledContent("Ouvrir ou fermer l'île", value: "⌃⌥P")
+                LabeledContent("Lecture / pause", value: "⌃⌥Espace")
+            } header: {
+                Text("Clavier, Raccourcis et Siri")
+            } footer: {
+                Text("Dans l'app Raccourcis (et avec Siri ou Spotlight), Platine propose : lecture/pause, morceau suivant ou précédent, « Qu'est-ce qui passe ? », minuterie de sommeil, et la carte « J'écoute » à partager.")
+            }
         }
         .formStyle(.grouped)
     }
@@ -331,25 +340,19 @@ private struct LockSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Lecteur sur l'écran verrouillé", isOn: $prefs.lockEnabled)
+                Toggle("Musique sur l'écran verrouillé", isOn: $prefs.lockEnabled)
+                Picker("Afficher", selection: $prefs.lockStyle) {
+                    ForEach(LockStyle.allCases) { Text($0.label).tag($0) }
+                }
                 Picker("Position", selection: $prefs.lockCardPosition) {
                     ForEach(LockCardPosition.allCases) { Text($0.label).tag($0) }
                 }
-                Toggle("Grande pochette", isOn: $prefs.lockLargeArtwork)
+                if prefs.lockStyle == .card {
+                    Toggle("Grande pochette", isOn: $prefs.lockLargeArtwork)
+                }
+                Toggle("Paroles", isOn: $prefs.lyricsOnLockScreen)
             } footer: {
-                Text("Expérimental : macOS ne prévoit pas d'API pour l'écran verrouillé. Platine passe par un framework privé (SkyLight) ; si une mise à jour de macOS le bloque, le lecteur n'apparaîtra simplement pas.")
-            }
-            Section("Horloge") {
-                Toggle("Afficher une horloge Platine", isOn: $prefs.lockShowClock)
-                Picker("Style", selection: $prefs.clockStyle) {
-                    ForEach(ClockStyle.allCases) { Text($0.label).tag($0) }
-                }
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(LinearGradient(colors: [.indigo, .purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    ClockView(style: prefs.clockStyle, size: 56)
-                }
-                .frame(height: 150)
+                Text("macOS affiche déjà l'heure et son propre lecteur en haut de l'écran verrouillé, votre photo et le mot de passe en bas. Platine se place entre les deux et ne les recouvre jamais. « Paroles seulement » complète le lecteur d'Apple sans le doubler.\n\nExpérimental : macOS ne prévoit pas d'API pour l'écran verrouillé. Platine passe par un framework privé (SkyLight) ; si une mise à jour de macOS le bloque, rien n'apparaîtra.")
             }
         }
         .formStyle(.grouped)
@@ -444,6 +447,17 @@ private struct FaceSettings: View {
 
             Section("Utilisation") {
                 Toggle("Déverrouiller le Mac en le regardant", isOn: $prefs.faceUnlockEnabled)
+                if prefs.faceUnlockEnabled && !face.missingSteps.isEmpty {
+                    Label("Face Unlock ne peut pas démarrer : il manque \(face.missingSteps.joined(separator: ", ")).",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                } else if prefs.faceUnlockEnabled {
+                    HStack {
+                        Label("Prêt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        Spacer()
+                        Button("Verrouiller pour essayer") { LockScreenController.lockNow() }
+                    }
+                }
                 Toggle("Proposer Face Unlock quand macOS demande le mot de passe", isOn: $prefs.faceForPasswordPrompts)
                 Toggle("Exiger un clignement ou un mouvement de tête (anti-photo)", isOn: $prefs.faceRequireLiveness)
                 Picker("Pendant le scan", selection: $prefs.faceUnlockMode) {
@@ -452,7 +466,7 @@ private struct FaceSettings: View {
                 SliderRow(title: "Exigence", value: $prefs.faceThreshold, range: 0.2...1.0, step: 0.01) {
                     String(format: "%.2f", $0)
                 }
-                Text("Le seuil est réglé automatiquement à l'enregistrement. Plus bas = plus strict. La reconnaissance démarre quand l'écran du Mac verrouillé se rallume, jamais au moment où vous verrouillez.")
+                Text("Le seuil est réglé automatiquement à l'enregistrement. Plus bas = plus strict. Mac verrouillé, la caméra s'allume ; la reconnaissance démarre quand vous touchez le clavier, la souris ou le trackpad, quand l'écran se rallume, ou quand vous revenez devant le Mac. Jamais au moment même où vous verrouillez.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

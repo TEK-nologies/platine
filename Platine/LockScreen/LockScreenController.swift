@@ -52,6 +52,15 @@ final class LockScreenController: ObservableObject {
         if Self.sessionIsLocked { DispatchQueue.main.async { self.locked() } }
     }
 
+    /// Verrouille la session comme ⌃⌘Q (fonction du framework privé `login`, chargée à la demande).
+    static func lockNow() {
+        typealias LockFn = @convention(c) () -> Int32
+        if let h = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_LAZY),
+           let sym = dlsym(h, "SACLockScreenImmediate") {
+            _ = unsafeBitCast(sym, to: LockFn.self)()
+        }
+    }
+
     /// État réel du verrouillage, lu auprès de la session (sert de filet si une notification se perd).
     static var sessionIsLocked: Bool {
         guard let dict = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
@@ -75,7 +84,11 @@ final class LockScreenController: ObservableObject {
         RunLoop.main.add(w, forMode: .common)
         watchdog = w
         updateVisibility()
-        if Prefs.shared.faceUnlockEnabled && FaceUnlockService.shared.isReady {
+        let face = FaceUnlockService.shared
+        if Prefs.shared.faceUnlockEnabled && !face.isReady {
+            Diagnostics.log("Face Unlock activé mais pas prêt — il manque : \(face.missingSteps.joined(separator: ", "))")
+        }
+        if Prefs.shared.faceUnlockEnabled && face.isReady {
             // Caméra externe ou écran qui ne s'éteint pas : on attend que vous partiez puis reveniez.
             FaceUnlockService.shared.startPresenceWatch()
         }
@@ -111,13 +124,22 @@ final class LockScreenController: ObservableObject {
 
     // MARK: - Fenêtre
 
+    /// Cadre de la fenêtre sur l'écran verrouillé (utilisé aussi par les captures de contrôle).
+    var lockFrame: NSRect { frame }
+
     private var frame: NSRect {
         let prefs = Prefs.shared
         let screen = NSScreen.main ?? NSScreen.screens[0]
-        let height: CGFloat = prefs.lockShowClock ? 470 : 350
-        let width: CGFloat = 520
-        let y = prefs.lockCardPosition == .top ? screen.frame.maxY - height - 70 : screen.frame.minY + 120
-        return NSRect(x: screen.frame.midX - width / 2, y: y, width: width, height: height)
+        // macOS affiche son heure et son lecteur dans le tiers haut, votre photo et le mot de passe
+        // dans le cinquième bas. La fenêtre reste dans la bande libre entre les deux, sans jamais
+        // les recouvrir (elle intercepterait sinon les clics sur le champ du mot de passe).
+        let f = screen.frame
+        let height: CGFloat = min(320, f.height * 0.3)
+        let width: CGFloat = 560
+        let y: CGFloat = prefs.lockCardPosition == .middle
+            ? f.minY + f.height * 0.43 - height / 2
+            : f.minY + f.height * 0.25
+        return NSRect(x: f.midX - width / 2, y: y, width: width, height: height)
     }
 
     /// Crée (une fois) la fenêtre et la place dans l'espace au-dessus de l'écran verrouillé.
@@ -142,7 +164,7 @@ final class LockScreenController: ObservableObject {
         let prefs = Prefs.shared
         let face = FaceUnlockService.shared
         let showFace = prefs.faceUnlockEnabled && face.purpose == .unlockMac && face.phase != .idle
-        let wanted = isLocked && prefs.lockEnabled && (MusicController.shared.track != nil || showFace || prefs.lockShowClock)
+        let wanted = isLocked && prefs.lockEnabled && (MusicController.shared.track != nil || showFace)
         window.ignoresMouseEvents = !wanted
         window.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
@@ -169,22 +191,50 @@ struct LockScreenView: View {
     }
 
     private var content: some View {
-        VStack(spacing: 16) {
-            if prefs.lockShowClock {
-                ClockView(style: prefs.clockStyle, size: 72, date: lock.now)
-            }
+        VStack(spacing: 14) {
             if prefs.faceUnlockEnabled && prefs.faceUnlockMode == .island && face.purpose == .unlockMac && face.phase != .idle {
-                FaceScanRing(phase: face.phase, progress: face.enrollProgress, size: 70)
+                FaceScanRing(phase: face.phase, progress: face.enrollProgress, size: 64)
                     .transition(.scale.combined(with: .opacity))
             }
             if music.track != nil {
-                card
+                switch prefs.lockStyle {
+                case .lyrics: lyricsOnly
+                case .vinyl: vinyl
+                case .card: card
+                }
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.8), value: face.phase)
-
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: prefs.lockCardPosition == .top ? .top : .bottom)
+        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: music.track?.title)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: prefs.lockCardPosition == .middle ? .center : .bottom)
         .preferredColorScheme(.dark)
+    }
+
+    private var lyricsLines: some View {
+        LyricsView(style: prefs.lyricsStyle == .stars ? .karaoke : prefs.lyricsStyle,
+                   fontSize: 20, accent: accent, showStatus: false, driven: true, tick: lock.now)
+            .lineLimit(2)
+            .multilineTextAlignment(.center)
+            .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+    }
+
+    /// macOS montre déjà le titre et les commandes : Platine n'ajoute que les paroles.
+    private var lyricsOnly: some View {
+        lyricsLines.frame(maxWidth: 520).foregroundStyle(.white)
+    }
+
+    /// Un vinyle qui tourne avec la pochette en étiquette, et les paroles dessous.
+    private var vinyl: some View {
+        VStack(spacing: 14) {
+            Group {
+                if preview { VinylDisc(artwork: music.artwork, size: 132) }   // captures : rendu SwiftUI pur
+                else { SpinningDisc(artwork: music.artwork, size: 132, playing: music.isPlaying, rpm: 33.3) }
+            }
+                .frame(width: 132, height: 132)
+                .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+            if prefs.lyricsEnabled && prefs.lyricsOnLockScreen { lyricsLines.frame(maxWidth: 520) }
+        }
+        .foregroundStyle(.white)
     }
 
     private var card: some View {

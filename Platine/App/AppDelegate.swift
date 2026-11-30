@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         DesktopController.shared.start()
         BeatGlowController.shared.start()
         LockScreenController.shared.start()
+        HotKeys.shared.start()
 
         Permissions.shared.refresh()
         if !Prefs.shared.welcomeDone {
