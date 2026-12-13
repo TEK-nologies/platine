@@ -93,7 +93,8 @@ final class DesktopController {
             var lx = playerFrame.midX - w / 2
             lx = min(max(lx, screen.minX + 10), screen.maxX - w - 10)
             let below = prefs.desktopPosition == .topLeft || prefs.desktopPosition == .topRight
-            let ly = below ? playerFrame.minY - h : playerFrame.maxY
+            var ly = below ? playerFrame.minY - h : playerFrame.maxY
+            ly = min(max(ly, screen.minY), screen.maxY - h)   // grand appareil : les paroles restent à l'écran
             let frame = NSRect(x: lx, y: ly, width: w, height: h)
             if lyrics == nil {
                 let l = OverlayPanel(contentRect: .zero,

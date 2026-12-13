@@ -305,12 +305,28 @@ private struct DesktopSettings: View {
     private var help: String {
         switch prefs.desktopStyle {
         case .turntable:
-            return "Faites tourner le disque pour avancer ou reculer, posez le bras sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause."
-        case .wheel: return "Tournez la molette (glisser en cercle, ou molette de la souris) pour avancer dans le morceau."
-        case .radio: return "L'aiguille du cadran suit le morceau : faites-la glisser pour avancer ou reculer."
+            return "Marche/arrêt ou levier : lecture et pause. Posez le bras sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause. Vous pouvez aussi tourner le disque à la main."
+        case .cassette:
+            return "Touches à piano : lecture, pause, morceau précédent ou suivant, éjection. La molette « Niveau » règle le volume du Mac."
+        case .reel:
+            return "Glissez une bobine en rond pour avancer (sens inverse des aiguilles) ou reculer. La vitesse 9,5 / 19 change seulement la rotation des bobines."
+        case .cd:
+            return "OPEN/CLOSE lève le couvercle ; couvercle levé, cliquez sur le disque pour le retourner. La barre de l'afficheur permet de se déplacer dans le morceau."
+        case .portableCD:
+            return "Levier : précédent, lecture, suivant. Le loquet OPEN ouvre le couvercle, HOLD verrouille le levier."
+        case .minidisc:
+            return "Touches ou télécommande pour piloter. La molette sur le côté avance dans le morceau, OPEN éjecte la cartouche."
+        case .wheel:
+            return "Glissez en cercle sur la molette pour avancer dans le morceau. MENU ouvre la liste des vues, HOLD verrouille tout."
+        case .stick:
+            return "Le pavé pilote la lecture, la touche VUE change de page. Cliquez sur le capuchon pour découvrir la prise."
+        case .radio:
+            return "Faites glisser l'aiguille du cadran ou la molette RECHERCHE pour vous déplacer. La molette VOLUME règle le volume du Mac."
+        case .jukebox:
+            return "Précédent, lecture, suivant : le bras va chercher un disque à chaque nouveau morceau. Les touches A à H et 1 à 8 sont décoratives."
+        case .sleeve: return "Cliquez sur la pochette pour mettre en pause."
         case .aura, .scene: return "Ce fond remplit l'écran derrière vos fenêtres."
         case .off: return "Aucun appareil sur le bureau."
-        default: return "L'appareil se manipule à la souris : cliquez sur ses boutons."
         }
     }
 
@@ -324,7 +340,11 @@ private struct DesktopSettings: View {
                     }
                 }
             } footer: {
-                Text(help)
+                if prefs.desktopStyle.deviceClass != nil || prefs.desktopStyle == .turntable {
+                    Text(help + " Avec une vidéo dans le navigateur, on ne peut pas se déplacer dans le morceau.")
+                } else {
+                    Text(help)
+                }
             }
             Section {
                 Button("Ouvrir les réglages de concentration") {
