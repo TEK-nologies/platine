@@ -29,7 +29,7 @@ enum LyricsStyle: String, CaseIterable, Identifiable {
     }
 }
 
-enum DesktopStyle: String, CaseIterable, Identifiable {
+enum DesktopStyle: String, CaseIterable, Identifiable, Sendable {
     case off, turntable, cassette, reel, cd, portableCD, minidisc, wheel, stick, radio, jukebox, sleeve, aura, scene
     var id: String { rawValue }
     var label: String {

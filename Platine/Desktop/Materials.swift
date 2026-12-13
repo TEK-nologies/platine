@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Finition du socle de la platine (et, pour le noyer et l'aluminium, des autres appareils).
-enum DeviceFinish: String, CaseIterable, Identifiable {
+enum DeviceFinish: String, CaseIterable, Identifiable, Sendable {
     case satin, walnut, aluminium, ivory
     var id: String { rawValue }
     var label: String {
