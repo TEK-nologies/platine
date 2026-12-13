@@ -291,7 +291,7 @@ final class MusicController: ObservableObject {
                 repeat with w in windows
                     repeat with t in tabs of w
                         set u to URL of t
-                        if u contains "youtube.com/watch" then return {u, \(tabTitle)}
+                        if u starts with "https://www.youtube.com/watch" or u starts with "https://youtube.com/watch" or u starts with "https://m.youtube.com/watch" or u starts with "https://music.youtube.com/watch" then return {u, \(tabTitle)}
                     end repeat
                 end repeat
                 return {}

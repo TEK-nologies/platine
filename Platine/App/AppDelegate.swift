@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !Self.isRunningTests else { return }
         setupStatusItem()
+        Diagnostics.keepPreviousLog()
         Diagnostics.log("=== Lancement de Platine \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "") — accessibilité=\(AXIsProcessTrusted()) écrans=\(NSScreen.screens.map(\.localizedName))")
 
         MusicController.shared.start()
@@ -25,7 +26,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         AirPodsMonitor.shared.start()
         KeySoundService.shared.start()
         ListeningDiary.shared.start()
-        PasswordPromptWatcher.shared.start()
         SystemEvents.shared.start()
 
         IslandController.shared.start()
@@ -44,12 +44,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     // MARK: - Liens platine:// (Raccourcis, scripts, Alfred, Raycast…)
 
-    /// platine://play-pause, next, previous, settings, diary, island-toggle, snapshot
+    /// platine://play-pause, next, previous, settings, diary, island-toggle, island-open/<onglet>, island-close, stage, stage-style/<style>, snapshot
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls where url.scheme == "platine" {
             let action = url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            let arg = url.host == nil ? nil : url.pathComponents.dropFirst().first
             Diagnostics.log("Lien reçu : platine://\(action)")
             switch action {
+            case "island-open":
+                IslandController.shared.scriptOpen(tab: arg.flatMap(IslandTab.init(rawValue:)) ?? .music)
+            case "island-close": IslandController.shared.scriptClose()
+            case "stage-style":
+                if let style = arg.flatMap(StageStyle.init(rawValue:)) {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { Prefs.shared.stageStyle = style }
+                }
             case "play-pause": MusicController.shared.playPause()
             case "next": MusicController.shared.next()
             case "previous": MusicController.shared.previous()
@@ -62,6 +70,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             case "island-toggle": Prefs.shared.islandEnabled.toggle()
             case "snapshot": Snapshots.captureAll()
             case "snapshot-ui": Snapshots.captureUI()
+            #if PLATINE_DEMO
+            case "record": DemoRecorder.shared.record(seconds: arg.flatMap(Double.init) ?? 60)
+            case "record-cursor": DemoRecorder.shared.record(seconds: arg.flatMap(Double.init) ?? 60, cursor: true)
+            case "gesture": DemoGestures.run(arg ?? "")
+            case "sleeve": NotificationCenter.default.post(name: .platineDemoSleeve, object: nil)
+            case "wallpaper": DemoWallpaper.set(arg ?? "restore")
+            case "lock": LockScreenController.lockNow()
+            case "seek": if let t = arg.flatMap(Double.init) { MusicController.shared.seek(to: t) }
+            #endif
             default: break
             }
         }

@@ -132,29 +132,21 @@ struct ConstellationView: View {
                 let y = size.height * (0.3 + 0.4 * generator.next())
                 points.append(CGPoint(x: x, y: y))
             }
-            // Liens entre étoiles déjà allumées.
-            var path = Path()
-            for i in words.indices where position >= words[i].start {
-                if i == 0 { path.move(to: points[i]) } else { path.addLine(to: points[i]) }
+            for i in words.indices.dropFirst() where position >= words[i].start - 0.25 {
+                StarArt.link(ctx, from: points[i - 1], to: points[i],
+                             drawn: CGFloat((position - words[i].start + 0.25) / 0.25), accent: accent, strength: 1)
             }
-            ctx.stroke(path, with: .color(accent.opacity(0.55)), lineWidth: 1)
-
             for (i, w) in words.enumerated() {
                 let lit = position >= w.start
                 let glow = lit ? min(1, (position - w.start) / 0.3) : 0
-                let r = 2.5 + 2.5 * glow
-                let star = Path(ellipseIn: CGRect(x: points[i].x - r, y: points[i].y - r, width: r * 2, height: r * 2))
-                ctx.fill(star, with: .color(lit ? .white : .white.opacity(0.25)))
-                if lit {
-                    ctx.drawLayer { layer in
-                        layer.addFilter(.blur(radius: 6))
-                        layer.fill(star, with: .color(accent))
-                    }
-                }
+                StarArt.star(ctx, at: points[i], radius: fontSize * 0.11, glow: glow,
+                             flare: lit && position < w.end + 0.15 ? 1 : 0, accent: accent, strength: 1)
+                var shadowed = ctx
+                shadowed.addFilter(.shadow(color: .black.opacity(0.9), radius: 4))
                 let text = Text(w.text)
-                    .font(.system(size: fontSize * 0.55, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(lit ? 1 : 0.2))
-                ctx.draw(text, at: CGPoint(x: points[i].x, y: points[i].y - fontSize * 0.6))
+                    .font(.system(size: fontSize * 0.55, weight: .semibold, design: .serif))
+                    .foregroundColor(.white.opacity(lit ? 1 : 0.3))
+                shadowed.draw(text, at: CGPoint(x: points[i].x, y: points[i].y - fontSize * 0.7))
             }
         }
         .frame(height: fontSize * 3.2)

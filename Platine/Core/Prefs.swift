@@ -30,12 +30,14 @@ enum LyricsStyle: String, CaseIterable, Identifiable {
 }
 
 enum DesktopStyle: String, CaseIterable, Identifiable {
-    case off, turntable, sleeve, aura, scene
+    case off, turntable, cassette, cd, sleeve, aura, scene
     var id: String { rawValue }
     var label: String {
         switch self {
         case .off: return "Désactivé"
         case .turntable: return "Platine vinyle"
+        case .cassette: return "Lecteur cassette"
+        case .cd: return "Lecteur CD"
         case .sleeve: return "Pochette"
         case .aura: return "Aura"
         case .scene: return "Fond animé"
@@ -173,6 +175,7 @@ final class Prefs: ObservableObject {
     @Published var lyricsOnLockScreen: Bool { didSet { d.set(lyricsOnLockScreen, forKey: "lyricsOnLockScreen") } }
 
     // Bureau
+    @Published var deviceFinish: DeviceFinish { didSet { d.set(deviceFinish.rawValue, forKey: "deviceFinish") } }
     @Published var desktopStyle: DesktopStyle { didSet { d.set(desktopStyle.rawValue, forKey: "desktopStyle") } }
     @Published var desktopScreen: String { didSet { d.set(desktopScreen, forKey: "desktopScreen") } }
     @Published var desktopPosition: DesktopPosition { didSet { d.set(desktopPosition.rawValue, forKey: "desktopPosition") } }
@@ -204,8 +207,8 @@ final class Prefs: ObservableObject {
     @Published var faceUnlockEnabled: Bool { didSet { d.set(faceUnlockEnabled, forKey: "faceUnlockEnabled") } }
     @Published var faceThreshold: Double { didSet { d.set(faceThreshold, forKey: "faceThreshold") } }
     @Published var faceUnlockMode: FaceUnlockMode { didSet { d.set(faceUnlockMode.rawValue, forKey: "faceUnlockMode") } }
+    @Published var faceRandomGesture: Bool { didSet { d.set(faceRandomGesture, forKey: "faceRandomGesture") } }
     @Published var faceRequireLiveness: Bool { didSet { d.set(faceRequireLiveness, forKey: "faceRequireLiveness") } }
-    @Published var faceForPasswordPrompts: Bool { didSet { d.set(faceForPasswordPrompts, forKey: "faceForPasswordPrompts") } }
 
     // Météo
     @Published var weatherEnabled: Bool { didSet { d.set(weatherEnabled, forKey: "weatherEnabled") } }
@@ -273,7 +276,6 @@ final class Prefs: ObservableObject {
             "faceThreshold": 0.55,
             "faceUnlockMode": FaceUnlockMode.island.rawValue,
             "faceRequireLiveness": true,
-            "faceForPasswordPrompts": true,
             "weatherEnabled": true,
             "weatherCity": "Paris",
             "weatherCelsius": true,
@@ -319,6 +321,7 @@ final class Prefs: ObservableObject {
         lyricsOnDesktop = d.bool(forKey: "lyricsOnDesktop")
         lyricsOnLockScreen = d.bool(forKey: "lyricsOnLockScreen")
 
+        deviceFinish = DeviceFinish(rawValue: d.string(forKey: "deviceFinish") ?? "") ?? .walnut
         desktopStyle = DesktopStyle(rawValue: d.string(forKey: "desktopStyle") ?? "") ?? .turntable
         desktopScreen = d.string(forKey: "desktopScreen") ?? ""
         desktopPosition = DesktopPosition(rawValue: d.string(forKey: "desktopPosition") ?? "") ?? .bottomRight
@@ -348,8 +351,8 @@ final class Prefs: ObservableObject {
         faceUnlockEnabled = d.bool(forKey: "faceUnlockEnabled")
         faceThreshold = d.double(forKey: "faceThreshold")
         faceUnlockMode = FaceUnlockMode(rawValue: d.string(forKey: "faceUnlockMode") ?? "") ?? .island
+        faceRandomGesture = d.bool(forKey: "faceRandomGesture")
         faceRequireLiveness = d.bool(forKey: "faceRequireLiveness")
-        faceForPasswordPrompts = d.bool(forKey: "faceForPasswordPrompts")
 
         weatherEnabled = d.bool(forKey: "weatherEnabled")
         weatherCity = d.string(forKey: "weatherCity") ?? "Paris"

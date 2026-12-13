@@ -184,6 +184,7 @@ struct LyricsStageView: View {
                 }
                 .buttonStyle(PressScaleStyle())
                 .help("Fermer (Échap)")
+                .accessibilityLabel("Fermer")
             }
             .padding(.horizontal, 36).padding(.top, 50)
             Spacer()
@@ -195,9 +196,9 @@ struct LyricsStageView: View {
                 }
                 Spacer()
                 HStack(spacing: 30) {
-                    stageButton("backward.fill", 22) { music.previous() }
-                    stageButton(music.isPlaying ? "pause.fill" : "play.fill", 30) { music.playPause() }
-                    stageButton("forward.fill", 22) { music.next() }
+                    stageButton("backward.fill", 22, "Morceau précédent") { music.previous() }
+                    stageButton(music.isPlaying ? "pause.fill" : "play.fill", 30, "Lecture ou pause") { music.playPause() }
+                    stageButton("forward.fill", 22, "Morceau suivant") { music.next() }
                 }
                 Spacer()
                 Text("Espace : pause · ← → : morceau · S : style · Échap : fermer")
@@ -208,11 +209,13 @@ struct LyricsStageView: View {
         .foregroundStyle(.white)
     }
 
-    private func stageButton(_ symbol: String, _ size: CGFloat, action: @escaping () -> Void) -> some View {
+    private func stageButton(_ symbol: String, _ size: CGFloat, _ label: String,
+                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size)).frame(width: size * 1.6, height: 40).contentShape(Rectangle())
         }
         .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
     }
 }
 
@@ -228,8 +231,9 @@ private struct StageBackground: View {
         GeometryReader { geo in
             ZStack {
                 Color.black
+                if starry { DeepSkyView(animated: playing) }
                 if let artwork {
-                    TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !playing)) { ctx in
+                    TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !playing || Motion.reduced)) { ctx in
                         let t = ctx.date.timeIntervalSinceReferenceDate
                         ZStack {
                             Image(nsImage: artwork).resizable().scaledToFill()
@@ -246,27 +250,13 @@ private struct StageBackground: View {
                         .saturation(1.4)
                         .frame(width: geo.size.width, height: geo.size.height)
                     }
-                    .opacity(starry ? 0.35 : 0.85)
+                    .blendMode(starry ? .screen : .normal)
+                    .opacity(starry ? 0.16 : 0.85)
                 }
                 // Assombrir pour la lisibilité, plus fort en mode ciel.
-                Color.black.opacity(starry ? 0.55 : 0.35)
-                if starry { StarField().opacity(0.9) }
+                Color.black.opacity(starry ? 0.08 : 0.35)
             }
             .clipped()
-        }
-    }
-}
-
-private struct StarField: View {
-    var body: some View {
-        Canvas { ctx, size in
-            var r = SeededRandom(seed: 2024)
-            for _ in 0..<260 {
-                let p = CGPoint(x: r.next() * size.width, y: r.next() * size.height)
-                let s = 0.4 + r.next() * 1.4
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: s, height: s)),
-                         with: .color(.white.opacity(0.15 + r.next() * 0.5)))
-            }
         }
     }
 }
@@ -358,7 +348,7 @@ private struct StageKaraoke: View {
                     .font(.system(size: 92, weight: .black, design: .rounded))
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.4)
-                    .scaleEffect(1 + pulse * 0.025)
+                    .scaleEffect(1 + (Motion.reduced ? 0 : pulse * 0.025))
                     .id(lines[i].id)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.92)),
                                             removal: .opacity.combined(with: .offset(y: -40))))
@@ -426,7 +416,7 @@ private struct StageSky: View {
             let i = index ?? 0
             // Caméra : glisse de la ligne i vers la suivante au fil de la ligne.
             var cam = CGFloat(i) * spacing
-            if lines.indices.contains(i) {
+            if lines.indices.contains(i), !Motion.reduced {
                 let l = lines[i]
                 let p = l.end > l.time ? min(1, max(0, (pos - l.time) / (l.end - l.time))) : 0
                 let ease = p < 0.75 ? 0 : (p - 0.75) / 0.25
@@ -440,30 +430,26 @@ private struct StageSky: View {
                 let stars = Self.stars(for: line, column: j, spacing: spacing, height: size.height)
                     .map { Star(point: CGPoint(x: $0.point.x + dx, y: $0.point.y), word: $0.word) }
                 let focus = j == i
-                // Traits entre étoiles allumées.
-                var path = Path()
-                var started = false
-                for s in stars where pos >= s.word.start {
-                    if started { path.addLine(to: s.point) } else { path.move(to: s.point); started = true }
+                let strength = focus ? 1.0 : 0.5
+                // Le trait part de l'étoile précédente et rejoint la suivante au moment où le mot commence.
+                for (a, b) in zip(stars, stars.dropFirst()) where pos >= b.word.start - 0.25 {
+                    let drawn = CGFloat((pos - b.word.start + 0.25) / 0.25)
+                    StarArt.link(ctx, from: a.point, to: b.point, drawn: drawn, accent: accent, strength: strength)
                 }
-                ctx.stroke(path, with: .color(accent.opacity(focus ? 0.8 : 0.35)),
-                           style: StrokeStyle(lineWidth: focus ? 1.6 : 1, lineCap: .round))
                 for s in stars {
                     let lit = pos >= s.word.start
                     let glow = lit ? min(1, (pos - s.word.start) / 0.35) : 0
-                    let r = (focus ? 3.5 : 2.5) + 3.5 * glow + (focus && lit ? pulse * 2 : 0)
-                    if lit {
-                        let halo = Path(ellipseIn: CGRect(x: s.point.x - r * 5, y: s.point.y - r * 5, width: r * 10, height: r * 10))
-                        ctx.fill(halo, with: .radialGradient(Gradient(colors: [accent.opacity(0.55 * glow), .clear]),
-                                                             center: s.point, startRadius: 0, endRadius: r * 5))
-                    }
-                    ctx.fill(Path(ellipseIn: CGRect(x: s.point.x - r, y: s.point.y - r, width: r * 2, height: r * 2)),
-                             with: .color(lit ? .white : .white.opacity(0.22)))
+                    let singing = focus && lit && pos < s.word.end + 0.15
+                    let radius = (focus ? 4.2 : 2.8) + (singing ? pulse * 1.6 : 0)
+                    StarArt.star(ctx, at: s.point, radius: radius, glow: glow, flare: singing ? 1 : 0,
+                                 accent: accent, strength: strength)
                     if focus || j == i + 1 {
+                        var shadowed = ctx
+                        shadowed.addFilter(.shadow(color: .black.opacity(0.85), radius: 5))
                         let text = Text(s.word.text)
-                            .font(.system(size: focus ? 30 : 20, weight: .bold, design: .rounded))
-                            .foregroundColor(.white.opacity(focus ? (lit ? 1 : 0.3) : 0.18))
-                        ctx.draw(text, at: CGPoint(x: s.point.x, y: s.point.y - (focus ? 34 : 24)))
+                            .font(.system(size: focus ? 30 : 20, weight: .semibold, design: .serif))
+                            .foregroundColor(.white.opacity(focus ? (lit ? 1 : 0.34) : 0.2))
+                        shadowed.draw(text, at: CGPoint(x: s.point.x, y: s.point.y - (focus ? 36 : 24)))
                     }
                 }
             }

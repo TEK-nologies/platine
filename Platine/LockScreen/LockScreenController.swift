@@ -105,6 +105,7 @@ final class LockScreenController: ObservableObject {
         updateVisibility()
         let face = FaceUnlockService.shared
         if face.purpose == .unlockMac || face.purpose == .presence { face.stop() }
+        face.resetFailures()
     }
 
     @objc private func screensWoke() {

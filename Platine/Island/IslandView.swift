@@ -80,7 +80,7 @@ struct IslandRootView: View {
             Group {
                 if expanded {
                     Group {
-                        if state.faceScan { faceScanContent } else { expandedContent }
+                        expandedContent
                     }
                     // Le contenu arrive juste après la forme : flou → net, léger zoom depuis l'encoche.
                     .transition(.asymmetric(
@@ -164,37 +164,6 @@ struct IslandRootView: View {
         .padding(.horizontal, 18)
         .padding(.top, top)
         .frame(maxHeight: .infinity, alignment: .top)
-    }
-
-    // MARK: - Face Unlock
-
-    @ObservedObject private var face = FaceUnlockService.shared
-
-    private var faceScanContent: some View {
-        HStack(spacing: 18) {
-            FaceScanRing(phase: face.phase, progress: face.enrollProgress, size: 82)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(face.purpose == .fillPassword ? "Mot de passe" : "Face Unlock")
-                    .font(.system(size: 15, weight: .bold))
-                Text(faceMessage)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .lineLimit(2)
-            }
-            .foregroundStyle(.white)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 22)
-        .padding(.top, max(state.notchSize.height - 2, 22))
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-
-    private var faceMessage: String {
-        switch face.phase {
-        case .matched: return face.purpose == .fillPassword ? "Mot de passe rempli" : "Bienvenue"
-        case .failed(let msg): return msg
-        default: return face.purpose == .fillPassword ? "Regardez l'écran pour remplir le mot de passe" : face.hint
-        }
     }
 
     // MARK: - Compact

@@ -283,3 +283,115 @@ final class HelperTests: XCTestCase {
         XCTAssertNil(LyricsAutoSync.estimateLag(lyricOnsets: other.onsets, energies: mine.energies, startPosition: 30, frameStep: 0.05))
     }
 }
+
+/// Saisie sur l'écran verrouillé : les touches sont capturées, jamais envoyées.
+final class KeystrokeInjectorTests: XCTestCase {
+    /// Codes des touches enfoncées, dans l'ordre. `locked` reçoit le nombre d'événements déjà envoyés.
+    private func keysTyped(_ password: String, locked: (Int) -> Bool) -> (done: Bool, down: [Int64], all: [CGEvent]) {
+        var events: [CGEvent] = []
+        let done = KeystrokeInjector.type(password, canContinue: { locked(events.count) }) { events.append($0) }
+        let down = events.filter { $0.type == .keyDown }.map { $0.getIntegerValueField(.keyboardEventKeycode) }
+        return (done, down, events)
+    }
+
+    func testTypesNothingWhenUnlocked() {
+        let r = keysTyped("secret") { _ in false }
+        XCTAssertFalse(r.done)
+        XCTAssertTrue(r.all.isEmpty)
+    }
+
+    func testNoReturnIfUnlockedWhileTyping() {
+        // Déverrouillage juste après le texte : Entrée ne doit pas partir.
+        let full = keysTyped("secret") { _ in true }
+        let r = keysTyped("secret") { $0 < full.all.count - 2 }
+        XCTAssertFalse(r.done)
+        XCTAssertFalse(r.down.contains(0x24))
+    }
+
+    func testClearsFieldWithLayoutIndependentKeys() {
+        let r = keysTyped("secret") { _ in true }
+        XCTAssertTrue(r.done)
+        // ⌘→, ⌘⌫, le texte, Entrée. Jamais ⌘ + touche 0 (⌘Q sur un clavier AZERTY).
+        XCTAssertEqual(r.down.filter { $0 != 0x37 }, [0x7C, 0x33, 0, 0x24])
+        XCTAssertFalse(r.all.contains { $0.getIntegerValueField(.keyboardEventKeycode) == 0 && $0.flags.contains(.maskCommand) })
+    }
+
+    func testBatchesNeverSplitACharacter() {
+        let text = String(repeating: "a", count: 19) + "🔑" + String(repeating: "b", count: 25)
+        let batches = KeystrokeInjector.batches(text)
+        XCTAssertTrue(batches.allSatisfy { $0.count <= 20 && !UTF16.isLeadSurrogate($0.last!) })
+        XCTAssertEqual(String(decoding: batches.flatMap { $0 }, as: UTF16.self), text)
+    }
+}
+
+private final class FakeAmbianceHost: AmbianceHost {
+    var style = "turntable"
+    var finish = "walnut"
+    var wallpapers: [String: URL] = ["1": URL(fileURLWithPath: "/origine.heic")]
+    func setWallpapers(_ urls: [String: URL]) { wallpapers = urls }
+    func setWallpaperEverywhere(_ url: URL) { wallpapers = wallpapers.mapValues { _ in url } }
+}
+
+final class AmbianceEngineTests: XCTestCase {
+    private func makeEngine() -> (AmbianceEngine, FakeAmbianceHost) {
+        let suite = "platine.tests.ambiance"
+        UserDefaults().removePersistentDomain(forName: suite)
+        let host = FakeAmbianceHost()
+        return (AmbianceEngine(host: host, store: UserDefaults(suiteName: suite)!), host)
+    }
+
+    func testEndingAFocusRestoresEverything() {
+        let (engine, host) = makeEngine()
+        engine.apply(Ambiance(style: "cd", finish: "ivory", wallpaper: URL(fileURLWithPath: "/nuit.jpg")))
+        XCTAssertEqual(host.style, "cd")
+        XCTAssertEqual(host.wallpapers["1"]?.path, "/nuit.jpg")
+        engine.apply(Ambiance())
+        XCTAssertEqual(host.style, "turntable")
+        XCTAssertEqual(host.finish, "walnut")
+        XCTAssertEqual(host.wallpapers["1"]?.path, "/origine.heic")
+        XCTAssertNil(engine.baseline)
+    }
+
+    func testSwitchingFocusKeepsTheOriginalSettings() {
+        let (engine, host) = makeEngine()
+        engine.apply(Ambiance(style: "cd", wallpaper: URL(fileURLWithPath: "/travail.jpg")))
+        engine.apply(Ambiance(style: "cassette"))
+        XCTAssertEqual(host.style, "cassette")
+        XCTAssertEqual(host.wallpapers["1"]?.path, "/origine.heic", "ce mode ne demande pas de fond d'écran")
+        engine.apply(Ambiance())
+        XCTAssertEqual(host.style, "turntable")
+    }
+
+    func testEmptyFilterWithoutAmbianceChangesNothing() {
+        let (engine, host) = makeEngine()
+        host.style = "aura"
+        engine.apply(Ambiance())
+        XCTAssertEqual(host.style, "aura")
+    }
+}
+
+final class LivenessChallengeTests: XCTestCase {
+    func testTheAskedTurnPasses() {
+        var c = LivenessChallenge(gesture: .turnLeft)
+        XCTAssertEqual(c.update(turn: 0.01, eyes: nil), .pending)
+        XCTAssertEqual(c.update(turn: 0.15, eyes: nil), .passed)
+    }
+
+    func testTheWrongTurnFails() {
+        var c = LivenessChallenge(gesture: .turnRight)
+        c.update(turn: 0, eyes: nil)
+        XCTAssertEqual(c.update(turn: 0.15, eyes: nil), .failed)
+    }
+
+    func testStartingAlreadyTurnedProvesNothing() {
+        var c = LivenessChallenge(gesture: .turnLeft)
+        XCTAssertEqual(c.update(turn: 0.2, eyes: nil), .pending)
+    }
+
+    func testBlinkNeedsOpenThenClosedEyes() {
+        var c = LivenessChallenge(gesture: .blink)
+        XCTAssertEqual(c.update(turn: 0, eyes: 0.05), .pending)
+        XCTAssertEqual(c.update(turn: 0, eyes: 0.3), .pending)
+        XCTAssertEqual(c.update(turn: 0, eyes: 0.05), .passed)
+    }
+}

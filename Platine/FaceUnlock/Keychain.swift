@@ -6,7 +6,8 @@ import Security
 enum Keychain {
     private static let service = "local.platine.app"
 
-    static func set(_ data: Data, for account: String) {
+    @discardableResult
+    static func set(_ data: Data, for account: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -16,7 +17,9 @@ enum Keychain {
         var add = query
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        let status = SecItemAdd(add as CFDictionary, nil)
+        if status != errSecSuccess { Diagnostics.log("Trousseau : écriture refusée (\(status))") }
+        return status == errSecSuccess
     }
 
     static func get(_ account: String) -> Data? {

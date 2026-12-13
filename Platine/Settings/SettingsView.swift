@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 import Combine
 import ServiceManagement
 
@@ -307,8 +308,24 @@ private struct DesktopSettings: View {
                     ForEach(DesktopStyle.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.inline)
+                if [.turntable, .cassette, .cd].contains(prefs.desktopStyle) {
+                    Picker("Finition", selection: $prefs.deviceFinish) {
+                        ForEach(DeviceFinish.allCases) { Text($0.label).tag($0) }
+                    }
+                }
             } footer: {
                 Text("La platine se manipule à la souris : faites tourner le disque pour avancer ou reculer, posez le bras où vous voulez sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause, molette sur le disque pour avancer/reculer. « Fond animé » et « Aura » remplissent l'écran derrière vos fenêtres.")
+            }
+            Section {
+                Button("Ouvrir les réglages de concentration") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            } header: {
+                Text("Une ambiance par mode de concentration")
+            } footer: {
+                Text("Choisissez un mode (Travail, Sommeil, Personnel…), puis « Filtres de concentration » › « Ajouter un filtre » › Platine. Vous y réglez l'appareil, sa finition et le fond d'écran. Quand le mode se termine, vos réglages habituels reviennent. Les modes activés sur votre iPhone suivent aussi, si « Partager entre les appareils » est activé.")
             }
             Section("Disposition") {
                 ScreenPicker(title: "Écran", selection: $prefs.desktopScreen)
@@ -384,6 +401,8 @@ private struct FaceSettings: View {
     @ObservedObject var face = FaceUnlockService.shared
     @State private var password = ""
     @State private var passwordError = false
+    /// Vrai après Touch ID ou le mot de passe du Mac : les réglages sensibles sont modifiables.
+    @State private var unlocked = false
     @FocusState private var passwordFocused: Bool
     @ObservedObject private var perms = Permissions.shared
     @State private var hasCamera = !SystemInfo.current().cameras.isEmpty
@@ -411,6 +430,18 @@ private struct FaceSettings: View {
                 Section {
                     Label("Aucune caméra détectée. Branchez une webcam USB ou approchez un iPhone (Caméra de Continuité), puis rouvrez cette page.", systemImage: "video.slash")
                         .foregroundStyle(.orange)
+                }
+            }
+
+            Section {
+                if unlocked {
+                    Label("Réglages déverrouillés", systemImage: "lock.open.fill").foregroundStyle(.secondary)
+                } else {
+                    LabeledContent("Réglages protégés") {
+                        Button("Déverrouiller…", action: unlock)
+                    }
+                    Text("Touch ID ou le mot de passe du Mac, pour enregistrer un visage, activer Face Unlock ou assouplir la reconnaissance.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
 
@@ -454,7 +485,7 @@ private struct FaceSettings: View {
                 HStack {
                     Button(face.isEnrolled ? "Réenregistrer mon visage" : "Enregistrer mon visage") { face.startEnrollment() }
                         .buttonStyle(.borderedProminent)
-                        .disabled(face.phase == .enrolling)
+                        .disabled(!unlocked || face.phase == .enrolling)
                     if face.isEnrolled {
                         Button(face.phase == .scanning && face.purpose == .test ? "Arrêter le test" : "Tester") {
                             if face.phase == .scanning { face.stop() } else { face.startScan(for: .test, timeout: 30) }
@@ -468,7 +499,7 @@ private struct FaceSettings: View {
                             .foregroundStyle(Double(d) < prefs.faceThreshold ? .green : .red)
                     }
                     LabeledContent("Vivacité (clignement ou mouvement)") {
-                        Text(face.livenessOK ? "Vue ✓" : "Clignez des yeux…")
+                        Text(face.livenessOK ? "Vue ✓" : (prefs.faceRandomGesture ? face.hint : "Clignez des yeux…"))
                             .foregroundStyle(face.livenessOK ? .green : .secondary)
                     }
                 }
@@ -476,6 +507,7 @@ private struct FaceSettings: View {
 
             Section("Utilisation") {
                 Toggle("Déverrouiller le Mac en le regardant", isOn: $prefs.faceUnlockEnabled)
+                    .disabled(!unlocked && !prefs.faceUnlockEnabled)   // désactiver reste toujours possible
                 if prefs.faceUnlockEnabled && !face.missingSteps.isEmpty {
                     Label("Face Unlock ne peut pas démarrer : il manque \(face.missingSteps.joined(separator: ", ")).",
                           systemImage: "exclamationmark.triangle.fill")
@@ -487,15 +519,20 @@ private struct FaceSettings: View {
                         Button("Verrouiller pour essayer") { LockScreenController.lockNow() }
                     }
                 }
-                Toggle("Proposer Face Unlock quand macOS demande le mot de passe", isOn: $prefs.faceForPasswordPrompts)
                 Toggle("Exiger un clignement ou un mouvement de tête (anti-photo)", isOn: $prefs.faceRequireLiveness)
+                    .disabled(!unlocked && prefs.faceRequireLiveness)
+                Toggle("Demander un geste tiré au sort (contre les vidéos)", isOn: $prefs.faceRandomGesture)
+                    .disabled(!unlocked && prefs.faceRandomGesture)
+                Text("Tourner la tête d'un côté ou cligner des yeux, selon le tirage. Essayez d'abord avec « Tester ». Après \(FaceUnlockService.maxFailures) échecs, il faut taper le mot de passe.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Picker("Pendant le scan", selection: $prefs.faceUnlockMode) {
                     ForEach(FaceUnlockMode.allCases) { Text($0.label).tag($0) }
                 }
                 SliderRow(title: "Exigence", value: $prefs.faceThreshold, range: 0.2...1.0, step: 0.01) {
                     String(format: "%.2f", $0)
                 }
-                Text("Le seuil est réglé automatiquement à l'enregistrement. Plus bas = plus strict. Mac verrouillé, la caméra s'allume ; la reconnaissance démarre quand vous touchez le clavier, la souris ou le trackpad, quand l'écran se rallume, ou quand vous revenez devant le Mac. Jamais au moment même où vous verrouillez.")
+                .disabled(!unlocked)
+                Text("Le seuil est réglé automatiquement à l'enregistrement. Plus bas = plus strict. Mac verrouillé, la caméra s'allume ; la reconnaissance démarre quand vous touchez le clavier, la souris ou le trackpad, quand l'écran se rallume, ou quand vous revenez devant le Mac. Jamais au moment même où vous verrouillez. Sans personne à reconnaître, la caméra s'éteint au bout d'une minute ; une touche ou la souris la rallume.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
@@ -510,6 +547,16 @@ private struct FaceSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { perms.refresh() }
+        .onDisappear { unlocked = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in unlocked = false }
+        .onReceive(LockScreenController.shared.$isLocked) { if $0 { unlocked = false } }
+    }
+
+    private func unlock() {
+        LAContext().evaluatePolicy(.deviceOwnerAuthentication,
+                                   localizedReason: "modifier les réglages de Face Unlock") { success, _ in
+            DispatchQueue.main.async { if success { unlocked = true } }
+        }
     }
 
     private func save() {
@@ -524,7 +571,7 @@ private struct FaceSettings: View {
         case .matched: return face.purpose == .enroll ? "Visage enregistré" : "Reconnu"
         case .failed(let msg): return msg
         case .idle:
-            if face.isReady && accessibility { return prefs.faceUnlockEnabled || prefs.faceForPasswordPrompts ? "Face Unlock est prêt" : "Prêt — activez-le ci-dessous" }
+            if face.isReady && accessibility { return prefs.faceUnlockEnabled ? "Face Unlock est prêt" : "Prêt — activez-le ci-dessous" }
             return "Configurez Face Unlock en 3 étapes"
         }
     }

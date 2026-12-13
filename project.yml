@@ -63,6 +63,10 @@ targets:
           # Binaire universel : Mac Apple Silicon et Mac Intel.
           ARCHS: "arm64 x86_64"
           ONLY_ACTIVE_ARCH: NO
+          # Protège le mot de passe et les autorisations de l'app contre l'injection de code.
+          # Release seulement : en Debug, les tests doivent pouvoir se charger dans l'app.
+          ENABLE_HARDENED_RUNTIME: YES
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
   PlatineTests:
     type: bundle.unit-test
     platform: macOS

@@ -55,7 +55,6 @@ final class IslandState: ObservableObject {
     @Published var notchSize = CGSize(width: 190, height: 32)
     @Published var hasNotch = true
     /// Scan Face Unlock en cours : l'île s'ouvre sur l'anneau de reconnaissance.
-    @Published var faceScan = false
     @Published var peek: IslandPeek?
     /// Souris au-dessus de l'île fermée : elle gonfle un peu, comme sous le doigt.
     @Published var hovering = false
@@ -78,7 +77,6 @@ final class IslandState: ObservableObject {
     var expandedSize: CGSize {
         let prefs = Prefs.shared
         let width = max(prefs.islandWidth, compactSize.width + 40)
-        if faceScan { return CGSize(width: min(width, 360), height: header + 10 + 96 + 14) }
         return CGSize(width: width, height: header + 10 + contentHeight(for: tab) + 14)
     }
 
@@ -190,13 +188,6 @@ final class IslandController {
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.relayout() }
             .store(in: &cancellables)
-        FaceUnlockService.shared.$phase
-            .receive(on: RunLoop.main)
-            .sink { [weak self] phase in
-                // Laisser voir la coche (ou le refus) un instant avant de refermer.
-                if phase == .idle { self?.endFaceScan() }
-            }
-            .store(in: &cancellables)
         // Changer d'onglet (ou de nombre d'événements) change la hauteur de l'île ouverte.
         state.onResize = { [weak self] in
             guard let self, self.state.mode == .expanded else { return }
@@ -241,26 +232,27 @@ final class IslandController {
 
     var windowForSnapshot: NSWindow? { panel }
 
+    /// platine://island-open/<onglet> et island-close : pour les scripts et la vidéo de démonstration.
+    func scriptOpen(tab: IslandTab) {
+        guard Prefs.shared.islandEnabled else { return }
+        shortcutWork?.cancel()
+        peekWork?.cancel()
+        forcedOpen = true
+        withAnimation(Self.open) { state.tab = tab }
+        if state.mode != .expanded { setMode(.expanded) }
+    }
+
+    func scriptClose() {
+        guard state.mode == .expanded else { return }
+        forcedOpen = false
+        if state.tab == .mirror { state.tab = .music }
+        setMode(restingMode)
+    }
+
     func forceExpanded(tab: IslandTab) {
         forcedOpen = true
         state.tab = tab
         setMode(.expanded)
-    }
-
-    /// Ouvre l'île sur l'anneau Face Unlock, même si l'île est désactivée ; elle se referme à la fin du scan.
-    func showFaceScan() {
-        forcedOpen = true
-        if state.mode == .expanded { coverPanel(state.expandedSize, CGSize(width: 360, height: state.header + 120)) }
-        withAnimation(Self.open) { state.faceScan = true }
-        setMode(.expanded)
-    }
-
-    private func endFaceScan() {
-        guard state.faceScan else { return }
-        coverPanel(state.currentSize, state.compactSize)
-        withAnimation(Self.close) { state.faceScan = false }
-        forcedOpen = false
-        setMode(restingMode)
     }
 
     func releaseForced() {
@@ -270,7 +262,7 @@ final class IslandController {
     }
 
     func showPeek(_ peek: IslandPeek, duration: TimeInterval) {
-        guard Prefs.shared.islandEnabled, state.mode != .expanded, !state.faceScan else { return }
+        guard Prefs.shared.islandEnabled, state.mode != .expanded else { return }
         peekWork?.cancel()
         withAnimation(Self.morph) { state.peek = peek }
         setMode(.peek)
@@ -291,7 +283,7 @@ final class IslandController {
     }
 
     private func scrolled(_ e: NSEvent) {
-        guard Prefs.shared.islandEnabled, state.mode != .hidden, !state.faceScan else { return }
+        guard Prefs.shared.islandEnabled, state.mode != .hidden else { return }
         guard hotRect.contains(NSEvent.mouseLocation) else { return }
         let dy = e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1 : 8)
         let dx = e.scrollingDeltaX * (e.hasPreciseScrollingDeltas ? 1 : 8)
@@ -316,7 +308,7 @@ final class IslandController {
     /// Raccourci clavier global : ouvre l'île sur la musique, ou la referme.
     /// Ouverte au clavier, elle reste 6 s (ou tant que la souris est dessus).
     func toggleFromShortcut() {
-        guard Prefs.shared.islandEnabled, !state.faceScan else { return }
+        guard Prefs.shared.islandEnabled else { return }
         shortcutWork?.cancel()
         if state.mode == .expanded {
             forcedOpen = false
@@ -330,7 +322,7 @@ final class IslandController {
         forcedOpen = true
         setMode(.expanded)
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.forcedOpen, self.state.mode == .expanded, !self.state.faceScan else { return }
+            guard let self, self.forcedOpen, self.state.mode == .expanded else { return }
             self.forcedOpen = false
             if !self.hotRect.contains(NSEvent.mouseLocation) { self.setMode(self.restingMode) }
         }

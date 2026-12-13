@@ -20,7 +20,7 @@ import SwiftUI
 /// lève-bras (pause/lecture), START, 33/45.
 final class TurntableView: NSView {
     // Calques
-    private let plinth = CAGradientLayer()
+    private let plinth = CALayer()
     private let hinges = [CALayer(), CALayer()]
     private let motorPlate = CALayer()
     private let belt = CAShapeLayer()
@@ -28,7 +28,12 @@ final class TurntableView: NSView {
     private let platterWell = CALayer()
     private let record = CALayer()                 // plateau + disque : tourne
     private let sheen = CAGradientLayer()          // reflets : fixes
-    private let sheenMask = CAShapeLayer()
+    private let sheenMask = CALayer()
+    private let rim = CAGradientLayer()           // reflets fixes sur la tranche du plateau
+    private let rimMask = CAShapeLayer()
+    private let badge = CATextLayer()
+    private var finish: DeviceFinish = .walnut
+    private var plinthKey = ""
     private let spindle = CALayer()
     private let armRest = CALayer()
     private let antiSkate = CALayer()
@@ -102,15 +107,9 @@ final class TurntableView: NSView {
     private func buildLayers() {
         guard let root = layer else { return }
 
-        // Socle : noir satiné, arête supérieure éclairée, ombre portée douce.
-        plinth.colors = [Self.gray(0.16), Self.gray(0.09)]
-        plinth.startPoint = CGPoint(x: 0.5, y: 1)
-        plinth.endPoint = CGPoint(x: 0.5, y: 0)
-        plinth.cornerRadius = 12
-        plinth.borderWidth = 1
-        plinth.borderColor = Self.gray(1, 0.09)
+        // Socle : bois, métal ou laque, dessiné avec son épaisseur (voir drawPlinth).
         plinth.shadowColor = NSColor.black.cgColor
-        plinth.shadowOpacity = 0.5
+        plinth.shadowOpacity = 0.55
         plinth.shadowRadius = 22
         plinth.shadowOffset = CGSize(width: 0, height: -12)
         root.addSublayer(plinth)
@@ -136,6 +135,10 @@ final class TurntableView: NSView {
         root.addSublayer(pulley)
 
         platterWell.backgroundColor = Self.gray(0.03)
+        platterWell.borderWidth = 1
+        platterWell.borderColor = Self.gray(1, 0.12)
+        platterWell.shadowColor = NSColor.black.cgColor
+        platterWell.shadowOpacity = 0.65
         root.addSublayer(platterWell)
         root.addSublayer(record)
 
@@ -146,9 +149,18 @@ final class TurntableView: NSView {
         let c = { (a: CGFloat) in NSColor.white.withAlphaComponent(a).cgColor }
         sheen.colors = [c(0), c(0.06), c(0.27), c(0.06), c(0), c(0), c(0.05), c(0.2), c(0.05), c(0), c(0)]
         sheen.locations = [0, 0.05, 0.1, 0.15, 0.23, 0.5, 0.55, 0.6, 0.65, 0.73, 1]
-        sheenMask.fillRule = .evenOdd
+        // Le masque est fait de sillons concentriques : le reflet se casse en fines lignes, comme sur un vrai disque.
         sheen.mask = sheenMask
         root.addSublayer(sheen)
+
+        rim.type = .conic
+        rim.startPoint = CGPoint(x: 0.5, y: 0.5)
+        rim.endPoint = CGPoint(x: 0.5, y: 1)
+        let light = { (a: CGFloat) in Self.gray(1, a) }, dark = { (a: CGFloat) in Self.gray(0, a) }
+        rim.colors = [dark(0.25), light(0.5), dark(0.35), light(0.08), dark(0.45), light(0.35), dark(0.3), light(0.05), dark(0.25)]
+        rimMask.fillRule = .evenOdd
+        rim.mask = rimMask
+        root.addSublayer(rim)
 
         spindle.backgroundColor = Self.gray(0.85)
         spindle.borderColor = Self.gray(0.45)
@@ -182,25 +194,128 @@ final class TurntableView: NSView {
         }
         for (label, text) in zip([startLabel] + speedLabels, ["START", "33", "45"]) {
             label.string = text
-            label.foregroundColor = Self.gray(0.62)
             label.alignmentMode = .center
             label.contentsScale = 2
             root.addSublayer(label)
         }
         for led in speedLEDs { root.addSublayer(led) }
 
+        badge.alignmentMode = .center
+        badge.contentsScale = 2
+        root.addSublayer(badge)
+
         root.addSublayer(armRoot)
         armRoot.addSublayer(armWobble)
         armWobble.addSublayer(armBody)
         armRoot.shadowColor = NSColor.black.cgColor
-        armRoot.shadowOpacity = 0.5
-        armRoot.shadowRadius = 3
-        armRoot.shadowOffset = CGSize(width: 2, height: -3)
+        armRoot.shadowOpacity = 0.55
+        armRoot.shadowRadius = 4.5
+        armRoot.shadowOffset = CGSize(width: 5, height: -7)
+    }
+
+    // MARK: - Matières
+
+    /// Socle : le dessus dans la finition choisie et, dessous, la tranche qui donne l'épaisseur.
+    private func drawPlinth() {
+        let size = plinth.bounds.size
+        let key = "\(finish.rawValue)-\(Int(size.width))x\(Int(size.height))"
+        guard key != plinthKey, size.width > 20 else { return }
+        plinthKey = key
+        let k = self.k
+        plinth.contents = Materials.image(size, scale: window?.backingScaleFactor ?? 2) { ctx in
+            let all = CGRect(origin: .zero, size: size)
+            let radius = 14 * k, depth = 9 * k
+            let top = CGRect(x: 0, y: depth, width: size.width, height: size.height - depth)
+            ctx.saveGState()
+            ctx.addPath(Materials.roundedRect(all, radius))
+            ctx.clip()
+            Materials.fill(ctx, all, finish: finish, seed: 11)
+            ctx.setFillColor(Materials.gray(0, 0.48))
+            ctx.fill(all)
+            ctx.restoreGState()
+            ctx.saveGState()
+            ctx.addPath(Materials.roundedRect(top, radius))
+            ctx.clip()
+            Materials.fill(ctx, top, finish: finish)
+            ctx.restoreGState()
+            // Chanfrein : un filet de lumière sur l'arête.
+            ctx.addPath(Materials.roundedRect(top.insetBy(dx: 0.8, dy: 0.8), radius - 0.8))
+            ctx.setStrokeColor(Materials.gray(1, finish.isLight ? 0.65 : 0.2))
+            ctx.setLineWidth(1.4)
+            ctx.strokePath()
+            for (i, x) in [13 * k, size.width - 13 * k].enumerated() {
+                for (j, y) in [depth + 12 * k, size.height - 12 * k].enumerated() where !(i == 0 && j == 0) {
+                    Materials.screw(ctx, at: CGPoint(x: x, y: y), radius: 3.2 * k, angle: CGFloat(i * 2 + j) * 0.9 + 0.3)
+                }
+            }
+        }
+        let ink = finish.isLight ? Self.gray(0.18) : Self.gray(0.85)
+        for label in [startLabel] + speedLabels { label.foregroundColor = ink }
+        badge.foregroundColor = ink
+    }
+
+    private static func blockImage(size: CGSize, radius: CGFloat, scale: CGFloat) -> CGImage? {
+        Materials.image(size, scale: scale) { ctx in
+            let box = CGRect(origin: .zero, size: size)
+            ctx.addPath(Materials.roundedRect(box, radius))
+            ctx.clip()
+            Materials.linear(ctx, [gray(0.42), gray(0.2), gray(0.13), gray(0.24)], [0, 0.35, 0.8, 1],
+                             from: CGPoint(x: 0, y: size.height), to: .zero)
+            ctx.addPath(Materials.roundedRect(box.insetBy(dx: 0.6, dy: 0.6), radius))
+            ctx.setStrokeColor(gray(1, 0.22))
+            ctx.setLineWidth(1)
+            ctx.strokePath()
+        }
+    }
+
+    /// Bouton tourné dans l'aluminium : moletage sur la tranche, face bombée.
+    private static func knobImage(diameter d: CGFloat, scale: CGFloat) -> CGImage? {
+        Materials.image(CGSize(width: d, height: d), scale: scale) { ctx in
+            let box = CGRect(x: 0, y: 0, width: d, height: d), c = CGPoint(x: d / 2, y: d / 2)
+            ctx.addEllipse(in: box)
+            ctx.clip()
+            Materials.linear(ctx, [gray(0.9), gray(0.42), gray(0.66)], [0, 0.6, 1],
+                             from: CGPoint(x: 0, y: d), to: CGPoint(x: d, y: 0))
+            ctx.setStrokeColor(gray(0.12, 0.45))
+            ctx.setLineWidth(max(0.5, d * 0.025))
+            for i in 0..<36 {
+                let a = CGFloat(i) * .pi / 18
+                ctx.move(to: CGPoint(x: c.x + cos(a) * d * 0.4, y: c.y + sin(a) * d * 0.4))
+                ctx.addLine(to: CGPoint(x: c.x + cos(a) * d * 0.5, y: c.y + sin(a) * d * 0.5))
+            }
+            ctx.strokePath()
+            ctx.addEllipse(in: box.insetBy(dx: d * 0.14, dy: d * 0.14))
+            ctx.clip()
+            Materials.radial(ctx, [gray(0.93), gray(0.68), gray(0.52)], [0, 0.6, 1],
+                             center: CGPoint(x: d * 0.38, y: d * 0.66), radius: d * 0.7)
+        }
+    }
+
+    /// Sillons du reflet : opaques et translucides en alternance, de l'étiquette au bord.
+    private static func grooveMask(size: CGFloat, outer: CGFloat, scale: CGFloat) -> CGImage? {
+        Materials.image(CGSize(width: size, height: size), scale: scale) { ctx in
+            var r = SeededRandom(seed: 7)
+            var radius = outer
+            while radius > outer * 0.37 {
+                ctx.setStrokeColor(gray(1, 0.45 + 0.55 * CGFloat(r.next())))
+                ctx.setLineWidth(1.1)
+                ctx.strokeEllipse(in: CGRect(x: size / 2 - radius, y: size / 2 - radius, width: radius * 2, height: radius * 2))
+                radius -= 1.05
+            }
+        }
     }
 
     // MARK: - Mise à jour depuis la musique
 
-    func update(artwork: NSImage?, playing: Bool, progress: Double, trackID: String?, rpm: Double) {
+    func update(artwork: NSImage?, playing: Bool, progress: Double, trackID: String?, rpm: Double,
+                finish: DeviceFinish = .walnut) {
+        if finish != self.finish {
+            self.finish = finish
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            drawPlinth()
+            CATransaction.commit()
+        }
         if artwork !== self.artwork || renderedSize != bounds.size {
             self.artwork = artwork
             renderRecord()
@@ -256,6 +371,8 @@ final class TurntableView: NSView {
         CATransaction.setDisableActions(true)
 
         plinth.frame = b.insetBy(dx: 6, dy: 6)
+        plinth.shadowPath = Materials.roundedRect(plinth.bounds, 14 * k)
+        drawPlinth()
         for (i, hinge) in hinges.enumerated() {
             hinge.frame = CGRect(x: w * (i == 0 ? 0.12 : 0.74), y: h - 6 - 5 * k, width: 34 * k, height: 9 * k)
         }
@@ -266,18 +383,31 @@ final class TurntableView: NSView {
         platterWell.frame = CGRect(x: center.x - platterRadius - 4, y: center.y - platterRadius - 4,
                                    width: (platterRadius + 4) * 2, height: (platterRadius + 4) * 2)
         platterWell.cornerRadius = platterRadius + 4
+        platterWell.shadowPath = CGPath(ellipseIn: platterWell.bounds, transform: nil)
+        platterWell.shadowOffset = CGSize(width: 5 * k, height: -7 * k)
+        platterWell.shadowRadius = 7 * k
 
         record.bounds = CGRect(x: 0, y: 0, width: platterRadius * 2, height: platterRadius * 2)
         record.position = center
         sheen.bounds = record.bounds
         sheen.position = center
         sheen.setAffineTransform(CGAffineTransform(rotationAngle: 0.55))
-        let ring = CGMutablePath()
-        let disc = CGRect(x: platterRadius - discRadius, y: platterRadius - discRadius, width: discRadius * 2, height: discRadius * 2)
-        ring.addEllipse(in: disc)
-        ring.addEllipse(in: disc.insetBy(dx: discRadius * 0.64, dy: discRadius * 0.64))
-        sheenMask.path = ring
+        let screenScale = window?.backingScaleFactor ?? 2
         sheenMask.frame = sheen.bounds
+        sheenMask.contents = Self.grooveMask(size: platterRadius * 2, outer: discRadius * 0.96, scale: screenScale)
+        rim.bounds = record.bounds
+        rim.position = center
+        let ring = CGMutablePath()
+        let full = CGRect(origin: .zero, size: record.bounds.size)
+        ring.addEllipse(in: full)
+        ring.addEllipse(in: full.insetBy(dx: platterRadius - discRadius, dy: platterRadius - discRadius))
+        rimMask.frame = rim.bounds
+        rimMask.path = ring
+
+        badge.string = "PLATINE"
+        badge.font = NSFont.systemFont(ofSize: 9 * k, weight: .heavy)
+        badge.fontSize = 9 * k
+        badge.frame = CGRect(x: w * 0.72 - 40 * k, y: h * 0.055, width: 80 * k, height: 12 * k)
 
         let s = 9 * k
         spindle.frame = CGRect(x: center.x - s / 2, y: center.y - s / 2, width: s, height: s)
@@ -332,6 +462,18 @@ final class TurntableView: NSView {
             speedLEDs[i].cornerRadius = l
         }
         updateSpeedLEDs()
+        // Charnières, plot moteur et support du bras : métal sombre avec son relief.
+        for block in hinges + [motorPlate, armRest, cueBase] {
+            block.contents = Self.blockImage(size: block.bounds.size, radius: block.cornerRadius, scale: screenScale)
+            block.borderWidth = 0
+            block.backgroundColor = nil
+        }
+        // Pièces métalliques : même aluminium tourné partout.
+        for knob in [startButton] + speedButtons + [antiSkate, spindle] {
+            knob.contents = Self.knobImage(diameter: knob.bounds.width, scale: screenScale)
+            knob.borderWidth = 0
+            knob.backgroundColor = nil
+        }
         CATransaction.commit()
 
         if renderedSize != b.size { renderRecord() }
@@ -845,11 +987,11 @@ final class TurntableView: NSView {
     private func press(_ button: CALayer) {
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.08)
-        button.backgroundColor = Self.gray(0.34)
+        button.opacity = 0.75
         button.setAffineTransform(CGAffineTransform(scaleX: 0.92, y: 0.92))
         CATransaction.commit()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            button.backgroundColor = Self.gray(0.2)
+            button.opacity = 1
             button.setAffineTransform(.identity)
         }
     }
@@ -863,16 +1005,17 @@ struct PlatterDisc: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(white: 0.5), Color(white: 0.26)], startPoint: .top, endPoint: .bottom))
-            Circle().stroke(Color.white.opacity(0.25), lineWidth: 0.8)
-            // Repères stroboscopiques sur le bord du plateau.
-            ForEach(0..<90, id: \.self) { i in
-                Rectangle()
-                    .fill(Color(white: 0.14))
-                    .frame(width: 1.6, height: 3.5)
-                    .offset(y: -platterSize / 2 + 2.5)
-                    .rotationEffect(.degrees(Double(i) * 4))
+            Circle().fill(LinearGradient(colors: [Color(white: 0.78), Color(white: 0.55)], startPoint: .top, endPoint: .bottom))
+            Circle().stroke(Color.white.opacity(0.5), lineWidth: 0.8)
+            // Points stroboscopiques sur la tranche du plateau.
+            ForEach(0..<120, id: \.self) { i in
+                Circle()
+                    .fill(Color(white: 0.12))
+                    .frame(width: (platterSize - discSize) * 0.24, height: (platterSize - discSize) * 0.24)
+                    .offset(y: -(platterSize + discSize) / 4)
+                    .rotationEffect(.degrees(Double(i) * 3))
             }
+            Circle().fill(Color.black.opacity(0.5)).frame(width: discSize + 3, height: discSize + 3)
             VinylDisc(artwork: artwork, size: discSize)
         }
         .frame(width: platterSize, height: platterSize)
@@ -896,6 +1039,23 @@ struct TurntableRepresentable: NSViewRepresentable {
 
     func updateNSView(_ view: TurntableView, context: Context) {
         view.update(artwork: music.artwork, playing: music.isPlaying, progress: music.progress,
-                    trackID: music.track?.id, rpm: prefs.desktopSpinRPM)
+                    trackID: music.track?.id, rpm: prefs.desktopSpinRPM, finish: prefs.deviceFinish)
     }
 }
+
+#if PLATINE_DEMO
+/// Points de la platine en coordonnées d'écran (outil de tournage).
+extension TurntableView {
+    struct DemoPoints { let center: CGPoint; let discRadius: CGFloat; let armTip: CGPoint; let leadIn: CGPoint; let label: CGPoint }
+
+    var demoPoints: DemoPoints? {
+        guard let window else { return nil }
+        func screen(_ p: CGPoint) -> CGPoint { window.convertPoint(toScreen: convert(p, to: nil)) }
+        let tip = CGPoint(x: pivot.x - armLength * sin(armAngle), y: pivot.y - armLength * cos(armAngle))
+        let mid = (leadInAngle * 0.55 + endAngle * 0.45)
+        let drop = CGPoint(x: pivot.x - armLength * sin(mid), y: pivot.y - armLength * cos(mid))
+        return DemoPoints(center: screen(center), discRadius: discRadius, armTip: screen(tip), leadIn: screen(drop),
+                          label: screen(CGPoint(x: center.x, y: center.y)))
+    }
+}
+#endif

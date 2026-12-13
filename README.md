@@ -40,6 +40,8 @@ macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTu
 <img src="docs/autorisations.png" width="420" alt="Permissions">
 </p>
 
+**Also:** a cassette deck and a CD player next to the turntable, four finishes (walnut, satin black, brushed aluminium, ivory), and a look per macOS Focus mode (System Settings › Focus › Focus Filters › Platine: device, finish and wallpaper). The interface is in French.
+
 ## Install
 
 ### Ready-to-use build
@@ -80,7 +82,7 @@ example audio capture only counts as granted once sound actually arrives.
 | Automation (Spotify, Music) | Read the current track and control playback |
 | Audio recording | Animate the island and Beat Glow to the real beat, and auto-sync lyrics. Sound is analysed live, never recorded |
 | Accessibility | Keyboard sounds in every app; Face Unlock typing your password |
-| Camera | Face Unlock and the mirror, only while you use them |
+| Camera | Face Unlock and the mirror. While the Mac is locked with Face Unlock on, it watches for up to a minute, then turns off until you touch the keyboard or mouse |
 | Calendar, Location, Bluetooth | Agenda, local weather, AirPods battery |
 
 ## Something wrong?
@@ -116,14 +118,25 @@ Measured on a Mac mini: ~6–7 % of one core while playing (island + turntable +
   anti-photo check (blink or head movement). If your Mac or keyboard has **Touch ID**, use that instead.
 - Your login password is only saved after being verified, in the macOS Keychain. The face print stays on your Mac.
   No image is ever saved or sent.
+- Face Unlock only types on the lock screen, never into administrator prompts (another app could trigger one). Keys go
+  to `loginwindow` alone and the lock is re-checked before each one. The typing method is adapted from
+  [Glance](https://github.com/jonnyoo/glance) (MIT, © Jonathan Zhou).
+- Enrolling a face, turning Face Unlock on or loosening recognition requires Touch ID or your Mac password.
+- Release builds use the Hardened Runtime.
 - The lock screen and brightness features rely on private macOS APIs: an update may disable them (the app won't
   crash, the feature just goes away).
 
 ## Privacy
 
-No account, no analytics, no tracking. The only network requests: LRCLIB (track title and artist, for lyrics),
-Open-Meteo (approximate location or chosen city, for weather), and the iTunes Search API (artwork for tracks that
-have none).
+No account, no analytics, no tracking. Network requests, and what they send:
+
+- **LRCLIB** (lyrics): track title, artist, album and duration.
+- **Open-Meteo** (weather): your approximate location or the city you chose.
+- **Apple's geocoder** (the name of your city, only with automatic location): your location.
+- **iTunes Search API** (missing artwork): track title and artist.
+- **Spotify and YouTube image servers** (artwork and thumbnails): the image being displayed.
+
+The diagnostic log (`~/Library/Application Support/Platine/`) stays on your Mac and may contain track titles.
 
 ## Inspirations
 

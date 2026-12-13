@@ -6,15 +6,15 @@ import IOKit.pwr_mgt
 import ApplicationServices
 import OpenDirectory
 
-/// Face Unlock : reconnaissance du visage par la caméra pour déverrouiller le Mac ou remplir
-/// les demandes de mot de passe de macOS.
+/// Face Unlock : reconnaissance du visage par la caméra pour déverrouiller le Mac.
 ///
 /// - Enregistrement : 24 images du visage sous plusieurs angles ; pour chacune une « empreinte »
 ///   Vision. Le seuil de reconnaissance est calibré automatiquement sur ces images.
 /// - Vivacité : il faut un clignement des yeux ou un mouvement de tête pendant le scan,
 ///   pour qu'une simple photo ne suffise pas.
-/// - Garde-fous : le mot de passe n'est tapé que si le Mac est verrouillé, ou si la fenêtre
-///   de demande de mot de passe de macOS (SecurityAgent) est au premier plan.
+/// - Garde-fous : le mot de passe n'est tapé que sur l'écran verrouillé (voir `KeystrokeInjector`).
+///   Il ne remplit jamais les demandes d'administrateur : une autre app pourrait les provoquer.
+/// - Caméra : allumée une minute au plus sans visage à reconnaître, puis relancée au clavier ou à la souris.
 ///
 /// ⚠️ Ce n'est pas Face ID : pas de caméra infrarouge ni de capteur de profondeur.
 final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
@@ -28,12 +28,16 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         case failed(String)
     }
 
-    enum Purpose { case none, enroll, unlockMac, fillPassword, test, presence }
+    enum Purpose { case none, enroll, unlockMac, test, presence }
 
     static let enrollTarget = 24
+    /// Durée de la surveillance avant de couper la caméra.
+    private static let presenceWindow: TimeInterval = 60
     private static let printsAccount = "face-prints"
     private static let passwordAccount = "session-password"
     private static let yawBuckets = 8   // angles couverts pendant l'enregistrement (anneau)
+    /// Après autant d'échecs, seul le mot de passe tapé à la main déverrouille.
+    static let maxFailures = 5
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var purpose: Purpose = .none
@@ -44,6 +48,8 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     @Published private(set) var faceVisible = false
     @Published private(set) var isEnrolled = false
     @Published private(set) var hasPassword = false
+    private(set) var failures = 0
+    var isBlocked: Bool { failures >= Self.maxFailures }
 
     var isReady: Bool { isEnrolled && hasPassword }
     /// Ce qui empêche Face Unlock de démarrer, en clair (vide = prêt).
@@ -62,6 +68,8 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     private let videoQueue = DispatchQueue(label: "platine.face", qos: .userInitiated)
     private let ciContext = CIContext()
     private var configured = false
+    private var challenge = LivenessChallenge()
+    private var sawFaceThisScan = false
 
     // État d'analyse : uniquement sur `videoQueue`.
     private var analysisPurpose: Purpose = .none
@@ -80,11 +88,55 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     private var watchStarted = Date.distantPast
 
     private var timeoutWork: DispatchWorkItem?
+    /// Caméra coupée : guette le clavier et la souris pour la rallumer.
+    private var wakeTimer: Timer?
 
     override init() {
         super.init()
+        observeCameras()
         loadEnrollment()
         hasPassword = Keychain.get(Self.passwordAccount) != nil
+    }
+
+    // MARK: - Caméra débranchée, rebranchée ou en erreur
+
+    private func observeCameras() {
+        let center = NotificationCenter.default
+        for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification,
+                     AVCaptureSession.runtimeErrorNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                guard let self else { return }
+                if let device = note.object as? AVCaptureDevice, !device.hasMediaType(.video) { return }
+                if let other = note.object as? AVCaptureSession, other !== self.session { return }
+                Diagnostics.log("Face Unlock : changement de caméra, reconfiguration")
+                self.videoQueue.async {
+                    let wasRunning = self.session.isRunning || self.analysisPurpose != .none
+                    if self.session.isRunning { self.session.stopRunning() }
+                    self.configured = false
+                    guard wasRunning else { return }
+                    self.configure()
+                    self.session.startRunning()
+                }
+            }
+        }
+    }
+
+    // MARK: - Essais
+
+    /// File vidéo : nouveau geste à demander.
+    private func newAttempt() {
+        challenge = LivenessChallenge()
+        sawFaceThisScan = false
+    }
+
+    /// Le Mac a été déverrouillé : les compteurs repartent de zéro.
+    func resetFailures() { failures = 0 }
+
+    private func countFailure() {
+        failures += 1
+        if isBlocked {
+            Diagnostics.log("Face Unlock : \(failures) échecs, mot de passe demandé jusqu'au prochain déverrouillage")
+        }
     }
 
     // MARK: - Mot de passe
@@ -94,9 +146,8 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     @discardableResult
     func savePassword(_ password: String) -> Bool {
         guard Self.verifyMacPassword(password) else { return false }
-        Keychain.set(Data(password.utf8), for: Self.passwordAccount)
-        hasPassword = true
-        return true
+        hasPassword = Keychain.set(Data(password.utf8), for: Self.passwordAccount)
+        return hasPassword
     }
 
     func deletePassword() {
@@ -151,32 +202,52 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
 
     // MARK: - Scan
 
-    /// Lance la reconnaissance. `.unlockMac` et `.fillPassword` tapent le mot de passe en cas de succès.
+    /// Lance la reconnaissance. `.unlockMac` tape le mot de passe en cas de succès.
     func startScan(for purpose: Purpose, timeout: TimeInterval) {
         guard isEnrolled else { phase = .failed("Visage non enregistré"); return }
         if purpose != .test && !hasPassword { phase = .failed("Mot de passe non enregistré"); return }
+        if purpose == .unlockMac && isBlocked { return }
         begin(purpose, timeout: timeout)
         hint = purpose == .test ? "Regardez la caméra" : "Regardez l'écran et clignez des yeux"
-        if purpose == .fillPassword && Prefs.shared.faceUnlockMode == .island {
-            IslandController.shared.showFaceScan()
-        }
     }
 
     /// Mac verrouillé : attend votre absence puis votre retour devant la caméra, puis lance le scan.
-    func startPresenceWatch() {
-        guard isReady else { return }
+    /// `armed` : le clavier ou la souris vient d'être touché, le premier visage vu lance le scan.
+    func startPresenceWatch(armed: Bool = false) {
+        guard isReady, !isBlocked else { return }
         videoQueue.async {
-            self.presenceArmed = false
+            self.presenceArmed = armed
             self.absentSince = nil
             self.lastFaceSeen = .distantPast
             self.watchStarted = Date()
         }
         Diagnostics.log("Face Unlock : surveillance de présence (Mac verrouillé)")
-        begin(.presence, timeout: nil)
+        begin(.presence, timeout: Self.presenceWindow)
+    }
+
+    private static var secondsSinceInput: TimeInterval {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+    }
+
+    /// Personne à reconnaître : la caméra s'éteint jusqu'à la prochaine touche ou au prochain geste de souris.
+    private func sleepPresenceWatch() {
+        stopCamera()
+        Diagnostics.log("Face Unlock : caméra coupée, en attente du clavier ou de la souris")
+        let since = Date()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            guard LockScreenController.shared.isLocked, Prefs.shared.faceUnlockEnabled else { self.stop(); return }
+            let idle = Self.secondsSinceInput
+            if idle < 1.5 && idle < Date().timeIntervalSince(since) { self.startPresenceWatch(armed: true) }
+        }
+        timer.tolerance = 0.3
+        RunLoop.main.add(timer, forMode: .common)
+        wakeTimer = timer
     }
 
     func stop() {
         timeoutWork?.cancel()
+        wakeTimer?.invalidate()
         videoQueue.async {
             self.analysisPurpose = .none
             if self.session.isRunning { self.session.stopRunning() }
@@ -201,10 +272,12 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
                     self.eyesWereOpen = false
                     self.blinkSeen = false
                     self.yawRange = (.infinity, -.infinity)
+                    self.newAttempt()
                     if !self.configured { self.configure() }
                     if !self.session.isRunning { self.session.startRunning() }
                 }
                 self.timeoutWork?.cancel()
+                self.wakeTimer?.invalidate()
                 guard let timeout else { return }
                 let work = DispatchWorkItem { self.scanTimedOut() }
                 self.timeoutWork = work
@@ -214,10 +287,18 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     }
 
     private func scanTimedOut() {
+        if purpose == .presence && phase == .idle {
+            sleepPresenceWatch()
+            return
+        }
         guard phase == .scanning || phase == .enrolling else { return }
         if purpose == .unlockMac && LockScreenController.shared.isLocked && Prefs.shared.faceUnlockEnabled {
             // Pas reconnu : on se remet à attendre (une absence puis un retour) au lieu d'abandonner.
             phase = .failed("Visage non reconnu")
+            videoQueue.async {
+                let saw = self.sawFaceThisScan
+                DispatchQueue.main.async { if saw { self.countFailure() } }
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 guard LockScreenController.shared.isLocked else { return }
                 self.phase = .idle
@@ -240,6 +321,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
 
     private func stopCamera() {
         timeoutWork?.cancel()
+        wakeTimer?.invalidate()
         videoQueue.async {
             self.analysisPurpose = .none
             if self.session.isRunning { self.session.stopRunning() }
@@ -249,6 +331,8 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
 
     private func configure() {
         session.beginConfiguration()
+        session.inputs.forEach { session.removeInput($0) }
+        session.outputs.forEach { session.removeOutput($0) }
         session.sessionPreset = .high
         // Caméra externe (USB, ex. Logitech) en priorité, puis caméra intégrée, puis iPhone (Continuity).
         let discovery = AVCaptureDevice.DiscoverySession(
@@ -268,7 +352,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         output.setSampleBufferDelegate(self, queue: videoQueue)
         if session.canAddOutput(output) { session.addOutput(output) }
         session.commitConfiguration()
-        configured = true
+        configured = !session.inputs.isEmpty
     }
 
     // MARK: - Analyse (file vidéo)
@@ -277,6 +361,8 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         let print: VNFeaturePrintObservation
         let yaw: Double
         let eyeOpenness: Double?
+        /// Décalage du nez par rapport au milieu des yeux, en fraction de la largeur du visage.
+        let turn: Double
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
@@ -303,7 +389,18 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             if eyesWereOpen && eyes < 0.12 { blinkSeen = true }
         }
         yawRange = (min(yawRange.min, sample.yaw), max(yawRange.max, sample.yaw))
-        let alive = blinkSeen || (yawRange.max - yawRange.min) > 0.18
+        var alive = blinkSeen || (yawRange.max - yawRange.min) > 0.18
+        sawFaceThisScan = true
+        // Geste tiré au sort (réglage) : une image retournée inverse la gauche et la droite.
+        var instruction: String?
+        var wrongGesture = false
+        if analysisPurpose != .enroll && Prefs.shared.faceRandomGesture {
+            let turn = connection.isVideoMirrored ? -sample.turn : sample.turn
+            let result = challenge.update(turn: turn, eyes: sample.eyeOpenness)
+            alive = result == .passed
+            wrongGesture = result == .failed
+            instruction = result == .passed ? "Geste reconnu" : challenge.gesture.instruction
+        }
 
         switch analysisPurpose {
         case .enroll:
@@ -321,7 +418,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             }
             if progress >= 1 { finishEnrollment() }
 
-        case .unlockMac, .fillPassword, .test:
+        case .unlockMac, .test:
             let distance = enrolled.compactMap { e -> Float? in
                 var d: Float = 0
                 return (try? e.computeDistance(&d, to: sample.print)) != nil ? d : nil
@@ -331,8 +428,18 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             DispatchQueue.main.async {
                 self.lastDistance = distance
                 self.livenessOK = alive
+                if let instruction { self.hint = instruction }
             }
-            let livenessRequired = Prefs.shared.faceRequireLiveness
+            if wrongGesture {
+                if analysisPurpose == .test { newAttempt(); return }
+                analysisPurpose = .none
+                DispatchQueue.main.async {
+                    self.countFailure()
+                    self.fail("Geste incorrect")
+                }
+                return
+            }
+            let livenessRequired = Prefs.shared.faceRequireLiveness || Prefs.shared.faceRandomGesture
             if analysisPurpose != .test && consecutiveMatches >= 2 && (alive || !livenessRequired) {
                 let purpose = analysisPurpose
                 analysisPurpose = .none
@@ -355,9 +462,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
     private func watchPresence(_ face: Bool) {
         let now = Date()
         if !presenceArmed, now.timeIntervalSince(watchStarted) > 2.5 {
-            let anyInput = CGEventType(rawValue: ~0)!
-            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
-            if idle < 1.2 {
+            if Self.secondsSinceInput < 1.2 {
                 presenceArmed = true
                 Diagnostics.log("Face Unlock : clavier ou souris touché, scan dès qu'un visage est vu")
             }
@@ -372,6 +477,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             eyesWereOpen = false
             blinkSeen = false
             yawRange = (.infinity, -.infinity)
+            newAttempt()
             Diagnostics.log("Face Unlock : retour détecté, scan")
             DispatchQueue.main.async {
                 self.purpose = .unlockMac
@@ -379,6 +485,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
                 self.hint = "Regardez l'écran et clignez des yeux"
                 let work = DispatchWorkItem { self.scanTimedOut() }
                 self.timeoutWork?.cancel()
+                self.wakeTimer?.invalidate()
                 self.timeoutWork = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: work)
             }
@@ -418,7 +525,18 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         try? VNImageRequestHandler(cgImage: cg, orientation: .up).perform([printRequest])
         guard let print = printRequest.results?.first else { return nil }
 
-        return FaceSample(print: print, yaw: face.yaw?.doubleValue ?? 0, eyeOpenness: Self.eyeOpenness(face.landmarks))
+        return FaceSample(print: print, yaw: face.yaw?.doubleValue ?? 0, eyeOpenness: Self.eyeOpenness(face.landmarks),
+                          turn: Self.noseOffset(face.landmarks))
+    }
+
+    private static func noseOffset(_ landmarks: VNFaceLandmarks2D?) -> Double {
+        func meanX(_ region: VNFaceLandmarkRegion2D?) -> Double? {
+            guard let pts = region?.normalizedPoints, !pts.isEmpty else { return nil }
+            return pts.map { Double($0.x) }.reduce(0, +) / Double(pts.count)
+        }
+        guard let nose = meanX(landmarks?.nose), let left = meanX(landmarks?.leftEye),
+              let right = meanX(landmarks?.rightEye) else { return 0 }
+        return nose - (left + right) / 2
     }
 
     /// Ouverture moyenne des yeux (hauteur / largeur du contour de l'œil).
@@ -450,11 +568,11 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         let threshold = Double(min(max(mean + sqrt(variance), 0.25), 0.95))
         enrolled = prints
 
-        if let data = try? NSKeyedArchiver.archivedData(withRootObject: prints, requiringSecureCoding: true) {
-            Keychain.set(data, for: Self.printsAccount)
-        }
+        let saved = (try? NSKeyedArchiver.archivedData(withRootObject: prints, requiringSecureCoding: true))
+            .map { Keychain.set($0, for: Self.printsAccount) } ?? false
         Diagnostics.log(String(format: "Face Unlock : visage enregistré (%d images, distance moyenne %.2f, seuil %.2f)", prints.count, mean, threshold))
         DispatchQueue.main.async {
+            guard saved else { self.fail("Le Trousseau a refusé l'enregistrement"); return }
             Prefs.shared.faceThreshold = threshold
             self.isEnrolled = true
             self.enrollProgress = 1
@@ -474,9 +592,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         Diagnostics.log("Face Unlock : visage reconnu (\(purpose))")
         switch purpose {
         case .unlockMac where LockScreenController.shared.isLocked:
-            typePasswordAndSubmit(expecting: nil)
-        case .fillPassword:
-            typePasswordAndSubmit(expecting: PasswordPromptWatcher.securityAgentBundleID)
+            typePasswordOnLockScreen()
         default:
             break
         }
@@ -494,8 +610,7 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
-    /// `expecting` : l'app qui doit être au premier plan au moment de taper (sinon on ne tape rien).
-    private func typePasswordAndSubmit(expecting bundleID: String?) {
+    private func typePasswordOnLockScreen() {
         guard Self.hasAccessibility else {
             fail("Autorisez Platine dans Accessibilité")
             return
@@ -504,38 +619,13 @@ final class FaceUnlockService: NSObject, ObservableObject, AVCaptureVideoDataOut
             fail("Mot de passe non enregistré")
             return
         }
-        if let bundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier != bundleID {
-            Diagnostics.log("Face Unlock : la demande de mot de passe n'est plus au premier plan, rien n'est tapé")
-            return
-        }
         // Réveille l'écran et fait apparaître le champ mot de passe.
         var assertion: IOPMAssertionID = 0
         IOPMAssertionDeclareUserActivity("Platine Face Unlock" as CFString, kIOPMUserActiveLocal, &assertion)
 
         DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + 0.4) {
-            // Dernière vérification juste avant de taper.
-            if let bundleID, NSWorkspace.shared.frontmostApplication?.bundleIdentifier != bundleID { return }
-            let source = CGEventSource(stateID: .hidSystemState)
-            // Vider le champ d'abord : la touche qui a réveillé le scan a pu y laisser un caractère.
-            for (key, flags) in [(CGKeyCode(0), CGEventFlags.maskCommand), (CGKeyCode(51), CGEventFlags())] {
-                for down in [true, false] {
-                    let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
-                    e?.flags = flags
-                    e?.post(tap: .cghidEventTap)
-                }
-            }
-            usleep(30_000)
-            for unit in password.utf16 {
-                var c = unit
-                for down in [true, false] {
-                    let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
-                    e?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &c)
-                    e?.post(tap: .cghidEventTap)
-                }
-                usleep(12_000)
-            }
-            for down in [true, false] {
-                CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: down)?.post(tap: .cghidEventTap)
+            if !KeystrokeInjector.typeAndReturn(password, canContinue: { LockScreenController.sessionIsLocked }) {
+                Diagnostics.log("Face Unlock : Mac déjà déverrouillé ou écran de verrouillage introuvable, saisie abandonnée")
             }
         }
     }

@@ -38,7 +38,7 @@ final class DesktopController {
     static func playerSize(_ style: DesktopStyle, scale: CGFloat) -> CGSize {
         let base: CGSize
         switch style {
-        case .turntable: base = CGSize(width: 460, height: 360)
+        case .turntable, .cassette, .cd: base = CGSize(width: 460, height: 360)
         case .sleeve: base = CGSize(width: 580, height: 340)
         case .aura, .scene: base = CGSize(width: 320, height: 360)
         case .off: base = .zero
@@ -176,6 +176,8 @@ struct DesktopPlayerView: View {
             switch prefs.desktopStyle {
             case .turntable:
                 TurntableRepresentable()
+            case .cassette, .cd:
+                DeckRepresentable(style: prefs.desktopStyle).id(prefs.desktopStyle)
             case .sleeve:
                 sleeve
             case .aura, .scene:
@@ -256,8 +258,20 @@ struct SleeveView: View {
                 swapping = false
             }
         }
+        #if PLATINE_DEMO
+        // Outil de tournage : le disque rentre dans la pochette et ressort, sans changer de morceau.
+        .onReceive(NotificationCenter.default.publisher(for: .platineDemoSleeve)) { _ in
+            guard out else { return }
+            swapping = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.75) { swapping = false }
+        }
+        #endif
     }
 }
+
+#if PLATINE_DEMO
+extension Notification.Name { static let platineDemoSleeve = Notification.Name("platine.demo.sleeve") }
+#endif
 
 /// Paroles du bureau, dans leur propre fenêtre : elles ne déplacent jamais la platine.
 struct DesktopLyricsView: View {
@@ -433,31 +447,52 @@ struct VinylDisc: View {
                 func ring(_ radius: CGFloat) -> Path {
                     Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
                 }
-                ctx.fill(ring(r), with: .color(Color(white: 0.03)))
-                // Sillons : anneaux très fins d'intensité légèrement variable.
+                ctx.fill(ring(r), with: .color(Color(white: 0.025)))
+                // Sillons : la densité varie par bandes (passages forts ou calmes), comme à la gravure.
                 var random = SeededRandom(seed: 42)
                 var radius = r * 0.955
                 let step = max(0.85, r * 0.0055)
+                var band = 0.04, left = 0
                 while radius > r * 0.37 {
                     let f = radius / r
+                    if left == 0 { band = 0.018 + 0.06 * random.next(); left = 3 + Int(random.next() * 14) }
+                    left -= 1
                     if !Self.trackGaps.contains(where: { abs(f - $0) < 0.012 }) {
-                        let a = 0.025 + 0.035 * random.next()
-                        ctx.stroke(ring(radius), with: .color(.white.opacity(a)), lineWidth: 0.5)
+                        let a = band + 0.022 * random.next()
+                        ctx.stroke(ring(radius), with: .color(.white.opacity(a)), lineWidth: 0.55)
                     }
                     radius -= step
                 }
                 for g in Self.trackGaps {
-                    ctx.stroke(ring(r * g), with: .color(Color(white: 0.11)), lineWidth: r * 0.016)
+                    ctx.stroke(ring(r * g), with: .color(Color(white: 0.02)), lineWidth: r * 0.018)
+                    ctx.stroke(ring(r * g + r * 0.01), with: .color(.white.opacity(0.11)), lineWidth: 0.6)
                 }
-                // Zone de fin lisse, puis bord légèrement relevé et brillant.
-                ctx.fill(ring(r * 0.36), with: .color(Color(white: 0.055)))
-                ctx.stroke(ring(r * 0.965), with: .color(Color(white: 0.09)), lineWidth: r * 0.02)
-                ctx.stroke(ring(r - 0.8), with: .color(.white.opacity(0.2)), lineWidth: 1.2)
+                // Poussières et fines rayures : on voit le disque tourner.
+                for _ in 0..<70 {
+                    let a = random.next() * 2 * .pi, d = r * (0.38 + 0.57 * random.next())
+                    let p = CGPoint(x: c.x + cos(a) * d, y: c.y + sin(a) * d)
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: 0.9, height: 0.9)),
+                             with: .color(.white.opacity(0.1 + 0.3 * random.next())))
+                }
+                // Plage de sortie lisse avec sa spirale, puis bord relevé et brillant.
+                ctx.fill(ring(r * 0.36), with: .color(Color(white: 0.05)))
+                for f in [0.352, 0.338, 0.325] {
+                    ctx.stroke(ring(r * f), with: .color(.white.opacity(0.07)), lineWidth: 0.5)
+                }
+                ctx.stroke(ring(r * 0.968), with: .color(Color(white: 0.1)), lineWidth: r * 0.022)
+                ctx.stroke(ring(r * 0.957), with: .color(.white.opacity(0.14)), lineWidth: 0.6)
+                ctx.stroke(ring(r - 0.8), with: .color(.white.opacity(0.28)), lineWidth: 1.2)
             }
             ArtworkView(image: artwork, cornerRadius: size)
                 .frame(width: size * 0.33, height: size * 0.33)
-            Circle().stroke(Color.white.opacity(0.12), lineWidth: 1)
+            // Étiquette collée : un léger creux au centre et un bord qui accroche la lumière.
+            Circle().fill(RadialGradient(colors: [.black.opacity(0.28), .clear], center: .center,
+                                         startRadius: 0, endRadius: size * 0.07))
                 .frame(width: size * 0.33, height: size * 0.33)
+            Circle().stroke(Color.white.opacity(0.22), lineWidth: 1)
+                .frame(width: size * 0.33, height: size * 0.33)
+            Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.8)
+                .frame(width: size * 0.29, height: size * 0.29)
             Circle().fill(Color.black)
                 .overlay(Circle().stroke(Color(white: 0.6), lineWidth: 0.8))
                 .frame(width: size * 0.028, height: size * 0.028)
@@ -550,13 +585,13 @@ final class SceneView: NSView {
             drift.repeatCount = .infinity
             drift.timeOffset = Double(i) * 13
             drift.calculationMode = .paced
-            b.add(drift, forKey: "drift")
+            if Motion.reduced { b.removeAnimation(forKey: "drift") } else { b.add(drift, forKey: "drift") }
         }
         CATransaction.commit()
     }
 
     private func pulse() {
-        guard window?.occlusionState.contains(.visible) == true else { return }
+        guard !Motion.reduced, window?.occlusionState.contains(.visible) == true else { return }
         let s = AudioLevelMonitor.shared.sample()
         let scale = 1 + 0.10 * CGFloat(s.level) + 0.07 * CGFloat(s.beat)
         CATransaction.begin()
@@ -591,3 +626,17 @@ final class SceneView: NSView {
         return ctx.makeImage()
     }
 }
+
+#if PLATINE_DEMO
+extension DesktopController {
+    /// Outil de tournage : même effet que la souris qui s'approche des paroles.
+    func demoFadeLyrics(_ near: Bool) {
+        guard let lyrics, near != lyricsFaded else { return }
+        lyricsFaded = near
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = near ? 0.18 : 0.45
+            lyrics.animator().alphaValue = near ? 0.08 : 1
+        }
+    }
+}
+#endif

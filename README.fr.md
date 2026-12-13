@@ -26,6 +26,8 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 |---|---|
 | **L'île** | Une « île dynamique » dans l'encoche (ou en haut de l'écran sur un Mac sans encoche). Elle s'ouvre au survol avec des ressorts : pochette, titre, barre de progression réglable, commandes, ligne de paroles. Onglets : Agenda, Météo, Minuteur (avec arrêt de la musique à la fin), Étagère (glisser des fichiers, AirDrop), Miroir, Système. Aperçu à chaque nouveau morceau, volume et charge. |
 | **La platine** | Sur le bureau, un tourne-disque à courroie dessiné en Core Animation : poulie du moteur, plateau qui prend sa vitesse et ralentit, bras à contrepoids qui avance avec le morceau, lève-bras amorti, son du diamant qui se pose. À la souris : faire tourner le disque pour avancer/reculer, poser le bras pour aller à un moment, lever le lève-bras pour mettre en pause, 33/45 tours. |
+| **Les autres appareils** | Lecteur cassette (la bande passe d'une bobine à l'autre au fil du morceau, compteur et vumètres) et lecteur CD (disque irisé, afficheur). Quatre finitions : noyer, noir satiné, aluminium brossé, ivoire. |
+| **Les ambiances** | Un appareil, une finition et un fond d'écran par mode de concentration (Réglages Système › Concentration › Filtres › Platine). |
 | **Les paroles** | Synchronisées (LRCLIB), en 5 styles dont un karaoké mot à mot. Sur le bureau elles s'effacent à l'approche de la souris pour ne jamais gêner. |
 | **La Scène** | Les paroles en plein écran (⌃⌥L) sur la pochette floutée qui dérive : défilement façon Musique (cliquez une ligne pour y aller), constellations où tout le morceau devient une carte du ciel, ou karaoké géant qui bat au rythme. |
 | **Écran verrouillé** | Un vinyle qui tourne et les paroles, placés entre l'heure et le mot de passe de macOS, sans doubler le lecteur d'Apple (expérimental). |
@@ -79,7 +81,7 @@ Platine revient tout seul au premier plan dès que l'autorisation est donnée.
 | Automatisation (Spotify, Musique) | Lire le morceau en cours et commander la lecture |
 | Enregistrement audio | Animer l'île et le Beat Glow au vrai rythme. Le son est analysé en direct, jamais enregistré |
 | Accessibilité | Sons du clavier dans toutes les apps ; Face Unlock qui tape le mot de passe |
-| Caméra | Face Unlock et le miroir, uniquement pendant leur utilisation |
+| Caméra | Face Unlock et le miroir. Mac verrouillé avec Face Unlock activé, elle surveille une minute au plus, puis s'éteint jusqu'à ce que vous touchiez le clavier ou la souris |
 | Calendrier, Position, Bluetooth | Agenda, météo locale, batterie des AirPods |
 
 ## Un souci ?
@@ -114,13 +116,24 @@ Consommation mesurée sur Mac mini : ~6–7 % d'un cœur en lecture (île + plat
   même avec le contrôle anti-photo (clignement ou mouvement de tête). Si votre Mac ou votre clavier a **Touch ID**, préférez-le.
 - Le mot de passe de session n'est enregistré qu'après vérification, dans le Trousseau de macOS. L'empreinte du visage
   reste sur le Mac. Aucune image n'est enregistrée ni envoyée.
+- Face Unlock ne tape le mot de passe que sur l'écran verrouillé, jamais dans les demandes d'administrateur (une autre
+  app pourrait les provoquer). Les frappes vont au seul `loginwindow` et le verrouillage est revérifié avant chacune.
+  Méthode adaptée de [Glance](https://github.com/jonnyoo/glance) (MIT, © Jonathan Zhou).
+- Enregistrer un visage, activer Face Unlock ou assouplir la reconnaissance demande Touch ID ou le mot de passe du Mac.
+- Les versions Release utilisent le Hardened Runtime.
 - Écran verrouillé et luminosité reposent sur des API privées de macOS : une mise à jour peut les désactiver (l'app ne plante pas, la fonction disparaît).
 
 ## Vie privée
 
-Pas de compte, pas de statistiques, pas de pistage. Les seules connexions réseau : LRCLIB (titre et artiste du morceau,
-pour les paroles), Open-Meteo (position approximative ou ville, pour la météo), et l'API de recherche d'iTunes
-(pochette des morceaux qui n'en ont pas).
+Pas de compte, pas de statistiques, pas de pistage. Les connexions réseau, et ce qu'elles envoient :
+
+- **LRCLIB** (paroles) : titre, artiste, album et durée du morceau.
+- **Open-Meteo** (météo) : votre position approximative ou la ville choisie.
+- **Géocodeur d'Apple** (nom de votre ville, seulement en position automatique) : votre position.
+- **API de recherche iTunes** (pochette manquante) : titre et artiste.
+- **Serveurs d'images de Spotify et YouTube** (pochettes et vignettes) : l'image affichée.
+
+Le journal de diagnostic (`~/Library/Application Support/Platine/`) reste sur votre Mac et peut contenir des titres de morceaux.
 
 ## Inspirations
 

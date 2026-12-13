@@ -7,6 +7,13 @@ enum Diagnostics {
     private static var lines: [String] = []
     private static var last: [String: String] = [:]
 
+    /// Au lancement : le journal de la fois d'avant est gardé à côté (utile après un plantage).
+    static func keepPreviousLog() {
+        let old = AppFiles.supportDirectory.appendingPathComponent("diagnostic-precedent.log")
+        try? FileManager.default.removeItem(at: old)
+        try? FileManager.default.moveItem(at: fileURL, to: old)
+    }
+
     static var fileURL: URL { AppFiles.supportDirectory.appendingPathComponent("diagnostic.log") }
 
     /// Écrit une ligne. Avec `key`, n'écrit que si la valeur a changé (évite de remplir le fichier toutes les 2 s).
