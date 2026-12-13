@@ -38,7 +38,9 @@ final class DesktopController {
     static func playerSize(_ style: DesktopStyle, scale: CGFloat) -> CGSize {
         let base: CGSize
         switch style {
-        case .turntable, .cassette, .cd: base = CGSize(width: 460, height: 360)
+        case .turntable: base = CGSize(width: 460, height: 360)
+        case .cassette, .reel, .cd, .portableCD, .minidisc, .wheel, .stick, .radio, .jukebox:
+            base = style.deviceClass?.design ?? CGSize(width: 460, height: 360)
         case .sleeve: base = CGSize(width: 580, height: 340)
         case .aura, .scene: base = CGSize(width: 320, height: 360)
         case .off: base = .zero
@@ -86,7 +88,7 @@ final class DesktopController {
         // pas plus larges qu'elle, sans fond ni ombre ; elles s'effacent quand la souris approche.
         if prefs.lyricsEnabled && prefs.lyricsOnDesktop {
             let font = Self.lyricsFont
-            let lines: CGFloat = prefs.lyricsStyle == .highlight ? 4.6 : (prefs.lyricsStyle == .stars ? 3.6 : 2.7)
+            let lines: CGFloat = prefs.lyricsStyle == .highlight ? 4.6 : (prefs.lyricsStyle == .stars ? 6.2 : 2.7)
             let w = min(max(size.width, 380), 560), h = font * lines
             var lx = playerFrame.midX - w / 2
             lx = min(max(lx, screen.minX + 10), screen.maxX - w - 10)
@@ -176,7 +178,7 @@ struct DesktopPlayerView: View {
             switch prefs.desktopStyle {
             case .turntable:
                 TurntableRepresentable()
-            case .cassette, .cd:
+            case .cassette, .reel, .cd, .portableCD, .minidisc, .wheel, .stick, .radio, .jukebox:
                 DeckRepresentable(style: prefs.desktopStyle).id(prefs.desktopStyle)
             case .sleeve:
                 sleeve

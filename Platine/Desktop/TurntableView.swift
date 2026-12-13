@@ -1,76 +1,128 @@
 import AppKit
 import SwiftUI
 
-/// Platine vinyle interactive, dessinée en Core Animation, sur le modèle d'une platine à courroie
-/// (vue de dessus) : plateau à gauche entraîné par une courroie depuis la poulie du moteur (coin
-/// supérieur gauche), bras à droite avec contrepoids derrière le pivot, lève-bras et anti-skating
-/// à côté du pivot, support du bras en bas à droite, boutons 33/45 et START dans le coin inférieur gauche.
+/// Platine vinyle interactive à entraînement par courroie, dessinée par le code (grille 460 × 360,
+/// origine en bas à gauche). Le moteur, sa poulie, le sous-plateau et la courroie sont SOUS le plateau :
+/// comme sur une vraie platine de ce type, on ne les voit pas (et il n'y a donc pas de stroboscope,
+/// qui appartient à l'entraînement direct).
+///
+/// Pièces : socle épais sur pieds, capot fumé ouvert sur ses deux charnières, plateau à tranche,
+/// couvre-plateau (feutre ou liège selon la finition), disque, adaptateur 45 tours dans son logement,
+/// marche/arrêt, touches 33 et 45, bras en S avec contrepoids à bague graduée, molette d'antipatinage,
+/// levier de relevage et barre de levage sous le bras, repose-bras à fourche, porte-cellule à levier de doigt.
 ///
 /// Comportement d'une vraie platine :
 /// - le bras suit la lecture : il avance du bord (début du morceau) vers l'étiquette (fin) ;
-/// - lecture : la poulie tourne, le plateau prend sa vitesse (courroie : départ plus doux qu'un
-///   entraînement direct), le bras se lève, vient au-dessus du sillon et descend lentement (lève-bras amorti) ;
+/// - lecture : le plateau prend sa vitesse (courroie : départ doux), le bras se lève, vient au-dessus
+///   du sillon et descend lentement (relevage amorti) ;
 /// - pause : le bras se lève, le plateau ralentit longtemps sur son élan (plateau lourd) ;
 /// - changement de morceau : retour au début du disque ;
 /// - le disque n'est jamais parfaitement plat : le bras ondule très légèrement à chaque tour ;
 /// - les reflets de la lampe restent fixes pendant que les sillons tournent.
 ///
-/// Souris : faire tourner le disque à la main (avance/recul, la poulie continue de tourner),
-/// poser le bras n'importe où sur le disque, le reposer sur son support (pause), molette (±),
-/// lève-bras (pause/lecture), START, 33/45.
+/// Souris : faire tourner le disque à la main (avance/recul, la courroie patine), poser le bras
+/// n'importe où sur le disque, le reposer sur son support (pause), molette (±), levier de relevage
+/// (pause/lecture), marche/arrêt, 33/45.
 final class TurntableView: NSView {
-    // Calques
-    private let plinth = CALayer()
-    private let hinges = [CALayer(), CALayer()]
-    private let motorPlate = CALayer()
-    private let belt = CAShapeLayer()
-    private let pulley = CALayer()                 // poulie du moteur : tourne
-    private let platterWell = CALayer()
-    private let record = CALayer()                 // plateau + disque : tourne
-    private let sheen = CAGradientLayer()          // reflets : fixes
+    // Calques : un décor fixe (une seule image), puis les seules pièces qui bougent.
+    private let body = CALayer()                   // capot, pieds, socle, tranche du plateau, commandes fixes
+    private let record = CALayer()                 // plateau + couvre-plateau + disque : tourne
+    private let sheen = CAGradientLayer()          // reflets sur les sillons : fixes
     private let sheenMask = CALayer()
-    private let rim = CAGradientLayer()           // reflets fixes sur la tranche du plateau
+    private let rim = CAGradientLayer()            // reflets sur le chanfrein du plateau : fixes
     private let rimMask = CAShapeLayer()
-    private let badge = CATextLayer()
-    private var finish: DeviceFinish = .walnut
-    private var plinthKey = ""
-    private let spindle = CALayer()
-    private let armRest = CALayer()
-    private let antiSkate = CALayer()
-    private let cueBase = CALayer()
+    private let spindle = CALayer()                // axe central
     private let cueLever = CALayer()
     private let armRoot = CALayer()                // pivot du bras (rotation = position)
     private let armWobble = CALayer()              // ondulation du disque voilé
-    private let armBody = CALayer()                // tube + tête + contrepoids
+    private let armBody = CALayer()                // contrepoids + tube + porte-cellule
     private let startButton = CALayer()
-    private let startLabel = CATextLayer()
     private let speedButtons = [CALayer(), CALayer()]
-    private let speedLabels = [CATextLayer(), CATextLayer()]
-    private let speedLEDs = [CALayer(), CALayer()]
 
-    // Géométrie (calculée dans layout)
-    private var center = CGPoint.zero
-    private var platterRadius: CGFloat = 0
-    private var discRadius: CGFloat = 0
-    private var pivot = CGPoint.zero
-    private var armLength: CGFloat = 0
-    private var leadInAngle: CGFloat = 0.4      // bras sur le bord du disque (début du morceau)
-    private var endAngle: CGFloat = 0.7         // bras près de l'étiquette (fin du morceau)
+    // MARK: Géométrie (unités de grille)
+
+    static let grid = CGSize(width: 460, height: 360)
+    static let platterCenter = CGPoint(x: 170, y: 185)
+    static let platterRadius: CGFloat = 141
+    static let matRadius: CGFloat = 137
+    static let recordRadius: CGFloat = 130
+    static let armPivot = CGPoint(x: 380, y: 275)
+    static let armLength: CGFloat = 240            // pivot → pointe du diamant (un peu plus que pivot → axe)
+    static let startCenter = CGPoint(x: 40, y: 60)
+    static let speedCenters = [CGPoint(x: 413, y: 90), CGPoint(x: 437, y: 90)]
+    static let cueCenter = CGPoint(x: 420, y: 236)
+    static let adapterCenter = CGPoint(x: 44, y: 302)
+    static let antiSkateCenter = CGPoint(x: 328, y: 292)
+    private static let headOffset: CGFloat = -0.38 // coude du porte-cellule vers l'axe
+    private static let headLength: CGFloat = 25
+
+    /// Tube en S, dans le repère du bras (pivot en 0, bras pointant vers −y).
+    private static var tubeCurve: (p0: CGPoint, c1: CGPoint, c2: CGPoint, p3: CGPoint) {
+        let dir = CGPoint(x: sin(headOffset), y: -cos(headOffset))
+        let end = CGPoint(x: -dir.x * headLength, y: -armLength - dir.y * headLength)
+        return (.zero, CGPoint(x: -8, y: -armLength * 0.34),
+                CGPoint(x: end.x - dir.x * 58, y: end.y - dir.y * 58), end)
+    }
+
+    /// Ligne médiane du bras (tube puis porte-cellule), pour le repose-bras et les clics.
+    static var armPath: [CGPoint] {
+        let c = tubeCurve
+        var points = (0...40).map { i -> CGPoint in
+            let t = CGFloat(i) / 40, u = 1 - t
+            let a = u * u * u, b = 3 * u * u * t, cc = 3 * u * t * t, d = t * t * t
+            return CGPoint(x: a * c.p0.x + b * c.c1.x + cc * c.c2.x + d * c.p3.x,
+                           y: a * c.p0.y + b * c.c1.y + cc * c.c2.y + d * c.p3.y)
+        }
+        points.append(CGPoint(x: 0, y: -armLength))
+        return points
+    }
+
+    /// Le repose-bras est placé exactement sous le tube quand le bras est au repos.
+    static var restPoint: CGPoint {
+        let y = -armLength * 0.6
+        let path = armPath
+        var x: CGFloat = 0
+        for (a, b) in zip(path, path.dropFirst()) where a.y >= y && b.y <= y && a.y != b.y {
+            x = a.x + (b.x - a.x) * (a.y - y) / (a.y - b.y)
+        }
+        return CGPoint(x: armPivot.x + x, y: armPivot.y + y)
+    }
+
+    /// Position de la pointe (grille) pour un angle de bras donné (0 = au repos).
+    static func stylus(angle phi: CGFloat) -> CGPoint {
+        CGPoint(x: armPivot.x - armLength * sin(phi), y: armPivot.y - armLength * cos(phi))
+    }
+
+    /// Angle pour que la pointe soit à `radius` de l'axe du plateau.
+    static func armAngle(forRadius target: CGFloat) -> CGFloat {
+        // Le rayon diminue jusqu'à l'angle où le bras pointe vers l'axe : on cherche avant.
+        var lo: CGFloat = 0, hi = atan2(armPivot.x - platterCenter.x, armPivot.y - platterCenter.y)
+        for _ in 0..<40 {
+            let mid = (lo + hi) / 2, tip = stylus(angle: mid)
+            if hypot(tip.x - platterCenter.x, tip.y - platterCenter.y) > target { lo = mid } else { hi = mid }
+        }
+        return (lo + hi) / 2
+    }
+
+    static let leadInAngle = armAngle(forRadius: recordRadius * 0.955)   // début du morceau
+    static let endAngle = armAngle(forRadius: recordRadius * 0.41)       // fin du morceau
 
     // État
     private var artwork: NSImage?
-    private var renderedSize: CGSize = .zero
+    private var finish: DeviceFinish = .walnut
+    private var drawnKey = ""
+    private var recordKey = ""
     private var playing = false
     private var progress: Double = 0
     private var trackID: String?
     private var rpm: Double = 33.3
-    private var armAngle: CGFloat = 0           // 0 = au repos
-    private var armLifted = true
+    private(set) var armAngle: CGFloat = 0      // 0 = au repos
+    private(set) var armLifted = true
     private var rampTimer: Timer?
     private var creepTimer: Timer?
 
     // Souris
-    private enum Drag { case none, disc(discAngle: CGFloat, total: CGFloat, last: CGFloat), arm }
+    private enum Drag { case none, disc(discAngle: CGFloat, total: CGFloat, last: CGFloat), arm(grab: CGFloat) }
     private var drag: Drag = .none
     private var scrollAccumulator: CGFloat = 0
     private var scrollWork: DispatchWorkItem?
@@ -102,44 +154,13 @@ final class TurntableView: NSView {
 
     // MARK: - Construction
 
-    private static func gray(_ w: CGFloat, _ a: CGFloat = 1) -> CGColor { NSColor(white: w, alpha: a).cgColor }
+    private static func gray(_ w: CGFloat, _ a: CGFloat = 1) -> CGColor { Materials.gray(w, a) }
 
     private func buildLayers() {
         guard let root = layer else { return }
-
-        // Socle : bois, métal ou laque, dessiné avec son épaisseur (voir drawPlinth).
-        plinth.shadowColor = NSColor.black.cgColor
-        plinth.shadowOpacity = 0.55
-        plinth.shadowRadius = 22
-        plinth.shadowOffset = CGSize(width: 0, height: -12)
-        root.addSublayer(plinth)
-
-        // Charnières du couvercle, à l'arrière.
-        for h in hinges {
-            h.backgroundColor = Self.gray(0.2)
-            h.cornerRadius = 2
-            h.borderWidth = 1
-            h.borderColor = Self.gray(1, 0.08)
-            root.addSublayer(h)
-        }
-
-        // Moteur : platine de fixation, courroie, poulie.
-        motorPlate.backgroundColor = Self.gray(0.12)
-        motorPlate.borderWidth = 1
-        motorPlate.borderColor = Self.gray(1, 0.06)
-        root.addSublayer(motorPlate)
-        belt.fillColor = nil
-        belt.strokeColor = Self.gray(0.02)
-        belt.lineWidth = 2
-        root.addSublayer(belt)
-        root.addSublayer(pulley)
-
-        platterWell.backgroundColor = Self.gray(0.03)
-        platterWell.borderWidth = 1
-        platterWell.borderColor = Self.gray(1, 0.12)
-        platterWell.shadowColor = NSColor.black.cgColor
-        platterWell.shadowOpacity = 0.65
-        root.addSublayer(platterWell)
+        body.shadowColor = NSColor.black.cgColor
+        body.shadowOpacity = 0.5
+        root.addSublayer(body)
         root.addSublayer(record)
 
         // Reflets de la lampe : deux éventails opposés, comme sur un vrai vinyle photographié.
@@ -149,7 +170,7 @@ final class TurntableView: NSView {
         let c = { (a: CGFloat) in NSColor.white.withAlphaComponent(a).cgColor }
         sheen.colors = [c(0), c(0.06), c(0.27), c(0.06), c(0), c(0), c(0.05), c(0.2), c(0.05), c(0), c(0)]
         sheen.locations = [0, 0.05, 0.1, 0.15, 0.23, 0.5, 0.55, 0.6, 0.65, 0.73, 1]
-        // Le masque est fait de sillons concentriques : le reflet se casse en fines lignes, comme sur un vrai disque.
+        // Le masque est fait de sillons concentriques : le reflet se casse en fines lignes.
         sheen.mask = sheenMask
         root.addSublayer(sheen)
 
@@ -157,138 +178,569 @@ final class TurntableView: NSView {
         rim.startPoint = CGPoint(x: 0.5, y: 0.5)
         rim.endPoint = CGPoint(x: 0.5, y: 1)
         let light = { (a: CGFloat) in Self.gray(1, a) }, dark = { (a: CGFloat) in Self.gray(0, a) }
-        rim.colors = [dark(0.25), light(0.5), dark(0.35), light(0.08), dark(0.45), light(0.35), dark(0.3), light(0.05), dark(0.25)]
+        rim.colors = [light(0.15), dark(0.2), dark(0.45), light(0.1), dark(0.3), light(0.25), light(0.7), light(0.2), light(0.15)]
         rimMask.fillRule = .evenOdd
         rim.mask = rimMask
         root.addSublayer(rim)
 
-        spindle.backgroundColor = Self.gray(0.85)
-        spindle.borderColor = Self.gray(0.45)
-        spindle.borderWidth = 1
         root.addSublayer(spindle)
-
-        armRest.backgroundColor = Self.gray(0.2)
-        armRest.borderWidth = 1
-        armRest.borderColor = Self.gray(1, 0.1)
-        root.addSublayer(armRest)
-
-        antiSkate.backgroundColor = Self.gray(0.18)
-        antiSkate.borderWidth = 1.5
-        antiSkate.borderColor = Self.gray(0.45)
-        root.addSublayer(antiSkate)
-
-        cueBase.backgroundColor = Self.gray(0.17)
-        cueBase.borderWidth = 1
-        cueBase.borderColor = Self.gray(1, 0.1)
-        root.addSublayer(cueBase)
-        cueLever.backgroundColor = Self.gray(0.75)
-        cueLever.anchorPoint = CGPoint(x: 0.5, y: 0)
         root.addSublayer(cueLever)
-
-        // Boutons ronds dans le coin, comme sur une platine à courroie.
-        for b in [startButton] + speedButtons {
-            b.backgroundColor = Self.gray(0.2)
-            b.borderWidth = 1.5
-            b.borderColor = Self.gray(0.42)
-            root.addSublayer(b)
-        }
-        for (label, text) in zip([startLabel] + speedLabels, ["START", "33", "45"]) {
-            label.string = text
-            label.alignmentMode = .center
-            label.contentsScale = 2
-            root.addSublayer(label)
-        }
-        for led in speedLEDs { root.addSublayer(led) }
-
-        badge.alignmentMode = .center
-        badge.contentsScale = 2
-        root.addSublayer(badge)
+        root.addSublayer(startButton)
+        speedButtons.forEach { root.addSublayer($0) }
 
         root.addSublayer(armRoot)
         armRoot.addSublayer(armWobble)
         armWobble.addSublayer(armBody)
         armRoot.shadowColor = NSColor.black.cgColor
-        armRoot.shadowOpacity = 0.55
-        armRoot.shadowRadius = 4.5
-        armRoot.shadowOffset = CGSize(width: 5, height: -7)
     }
 
-    // MARK: - Matières
+    // MARK: - Matières par finition
 
-    /// Socle : le dessus dans la finition choisie et, dessous, la tranche qui donne l'épaisseur.
-    private func drawPlinth() {
-        let size = plinth.bounds.size
-        let key = "\(finish.rawValue)-\(Int(size.width))x\(Int(size.height))"
-        guard key != plinthKey, size.width > 20 else { return }
-        plinthKey = key
-        let k = self.k
-        plinth.contents = Materials.image(size, scale: window?.backingScaleFactor ?? 2) { ctx in
-            let all = CGRect(origin: .zero, size: size)
-            let radius = 14 * k, depth = 9 * k
-            let top = CGRect(x: 0, y: depth, width: size.width, height: size.height - depth)
-            ctx.saveGState()
-            ctx.addPath(Materials.roundedRect(all, radius))
-            ctx.clip()
-            Materials.fill(ctx, all, finish: finish, seed: 11)
-            ctx.setFillColor(Materials.gray(0, 0.48))
-            ctx.fill(all)
-            ctx.restoreGState()
-            ctx.saveGState()
-            ctx.addPath(Materials.roundedRect(top, radius))
-            ctx.clip()
+    /// Métal du plateau, du bras et des boutons : teinte (r, v, b) du ton moyen.
+    private struct Palette {
+        let platter: (CGFloat, CGFloat, CGFloat)
+        let arm: (CGFloat, CGFloat, CGFloat)
+        let mat: (CGFloat, CGFloat, CGFloat)
+        let fitting: CGFloat                    // gris des pièces noires ou anodisées
+        let cartridge: (CGFloat, CGFloat, CGFloat)
+
+        static func of(_ f: DeviceFinish) -> Palette {
+            switch f {
+            case .satin:     // aluminium clair, feutre anthracite, cellule rouge
+                return Palette(platter: (0.70, 0.71, 0.73), arm: (0.74, 0.75, 0.77), mat: (0.20, 0.20, 0.21),
+                               fitting: 0.17, cartridge: (0.76, 0.12, 0.10))
+            case .walnut:    // laiton brossé, liège, cellule ivoire
+                return Palette(platter: (0.72, 0.60, 0.38), arm: (0.80, 0.69, 0.45), mat: (0.62, 0.46, 0.29),
+                               fitting: 0.13, cartridge: (0.90, 0.86, 0.74))
+            case .aluminium: // anodisé noir, feutre bleu ardoise, cellule orange
+                return Palette(platter: (0.24, 0.25, 0.27), arm: (0.26, 0.27, 0.29), mat: (0.22, 0.30, 0.38),
+                               fitting: 0.14, cartridge: (0.93, 0.42, 0.08))
+            case .ivory:     // chrome, feutre terre cuite, cellule bordeaux
+                return Palette(platter: (0.82, 0.83, 0.85), arm: (0.84, 0.85, 0.87), mat: (0.68, 0.31, 0.21),
+                               fitting: 0.30, cartridge: (0.55, 0.09, 0.14))
+            }
+        }
+    }
+
+    private static func tone(_ c: (CGFloat, CGFloat, CGFloat), _ m: CGFloat, _ a: CGFloat = 1) -> CGColor {
+        // m < 1 assombrit, m > 1 éclaircit vers le blanc.
+        let f = { (v: CGFloat) in m <= 1 ? v * m : v + (1 - v) * min(m - 1, 1) }
+        return Materials.rgb(f(c.0), f(c.1), f(c.2), a)
+    }
+
+    /// Dégradé de cylindre métallique (lumière d'en haut à gauche).
+    private static func cylinder(_ c: (CGFloat, CGFloat, CGFloat)) -> ([CGColor], [CGFloat]) {
+        ([tone(c, 0.55), tone(c, 1.75), tone(c, 1.05), tone(c, 0.6), tone(c, 0.38)], [0, 0.24, 0.5, 0.82, 1])
+    }
+
+    // MARK: - Mise à jour depuis la musique
+
+    func update(artwork: NSImage?, playing: Bool, progress: Double, trackID: String?, rpm: Double,
+                finish: DeviceFinish = .walnut) {
+        let newTrack = trackID != self.trackID
+        let hadTrack = self.trackID != nil
+        let finishChanged = finish != self.finish
+        let artworkChanged = artwork !== self.artwork
+        self.finish = finish
+        self.artwork = artwork
+        self.trackID = trackID
+        self.progress = progress
+        if finishChanged { redraw() }
+        if artworkChanged { recordKey = "" }
+        renderRecord()
+        if rpm != self.rpm {
+            self.rpm = rpm
+            installSpin(keepAngle: true)
+            drawButtons()
+        }
+        if trackID == nil && hadTrack { parkArm() }   // plus rien ne joue : bras sur son support
+
+        if newTrack && self.playing && playing {
+            // Changement de morceau : le bras se lève et revient au début du disque.
+            cueArm(to: angle(for: 0), lowerAfter: true)
+        }
+        if playing != self.playing {
+            self.playing = playing
+            drawButtons()
+            if playing {
+                rampPlatter(to: 1, duration: 1.1)          // courroie : le plateau lourd prend sa vitesse
+                cueArm(to: angle(for: progress), lowerAfter: true)
+                startCreep()
+            } else {
+                stopCreep()
+                if armAngle > 0.01 { liftArm() } else { stopWobble() }   // posé sur son support : il y reste
+                rampPlatter(to: 0, duration: 2.2)          // le plateau ralentit longtemps sur son élan
+            }
+        }
+    }
+
+    private func angle(for progress: Double) -> CGFloat {
+        Self.leadInAngle + (Self.endAngle - Self.leadInAngle) * CGFloat(min(max(progress, 0), 1))
+    }
+
+    // MARK: - Mise en page
+
+    private var k: CGFloat { min(bounds.width / Self.grid.width, bounds.height / Self.grid.height) }
+    private var screenScale: CGFloat { window?.backingScaleFactor ?? 2 }
+    private func pt(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * k, y: p.y * k) }
+    private func box(_ c: CGPoint, _ w: CGFloat, _ h: CGFloat) -> CGRect {
+        CGRect(x: (c.x - w / 2) * k, y: (c.y - h / 2) * k, width: w * k, height: h * k)
+    }
+
+    /// Image dessinée en unités de grille ; `px` convertit les ombres (CoreGraphics les compte en pixels).
+    private func gridImage(_ size: CGSize, draw: (CGContext, _ px: CGFloat) -> Void) -> CGImage? {
+        let k = self.k, scale = screenScale
+        return Materials.image(CGSize(width: size.width * k, height: size.height * k), scale: scale) { ctx in
+            ctx.scaleBy(x: k, y: k)
+            draw(ctx, k * scale)
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        guard k > 0.05 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let R = Self.platterRadius, c = Self.platterCenter
+
+        body.frame = bounds
+        body.shadowPath = Materials.roundedRect(CGRect(x: 8 * k, y: 12 * k, width: 444 * k, height: 320 * k), 15 * k)
+        body.shadowRadius = 9 * k
+        body.shadowOffset = CGSize(width: 2 * k, height: -5 * k)
+
+        record.bounds = CGRect(x: 0, y: 0, width: R * 2 * k, height: R * 2 * k)
+        record.position = pt(c)
+        sheen.bounds = record.bounds
+        sheen.position = pt(c)
+        sheen.setAffineTransform(CGAffineTransform(rotationAngle: 0.55))
+        sheenMask.frame = sheen.bounds
+        sheenMask.contents = Self.grooveMask(size: R * 2 * k, outer: Self.recordRadius * 0.96 * k, scale: screenScale)
+        rim.bounds = record.bounds
+        rim.position = pt(c)
+        let ring = CGMutablePath()
+        let full = CGRect(origin: .zero, size: record.bounds.size)
+        ring.addEllipse(in: full)
+        ring.addEllipse(in: full.insetBy(dx: (R - Self.matRadius) * k, dy: (R - Self.matRadius) * k))
+        rimMask.frame = rim.bounds
+        rimMask.path = ring
+
+        spindle.frame = box(CGPoint(x: c.x + 4, y: c.y - 4), 24, 24)
+
+        cueLever.bounds = CGRect(x: 0, y: 0, width: 14 * k, height: 32 * k)
+        cueLever.anchorPoint = CGPoint(x: 0.5, y: 28.0 / 32)
+        cueLever.position = pt(Self.cueCenter)
+        cueLever.shadowColor = NSColor.black.cgColor
+        cueLever.shadowOpacity = 0.5
+        cueLever.shadowRadius = 2 * k
+        cueLever.shadowOffset = CGSize(width: 2 * k, height: -3 * k)
+
+        startButton.frame = box(Self.startCenter, 36, 36)
+        for (i, b) in speedButtons.enumerated() { b.frame = box(Self.speedCenters[i], 20, 30) }
+
+        armRoot.bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
+        armRoot.position = pt(Self.armPivot)
+        armWobble.frame = armRoot.bounds
+        armRoot.setAffineTransform(CGAffineTransform(rotationAngle: -armAngle))
+        setCueLever(up: armLifted)
+        CATransaction.commit()
+
+        redraw()
+        renderRecord()
+    }
+
+    /// Redessine le décor et les pièces quand la taille ou la finition change.
+    private func redraw() {
+        guard k > 0.05 else { return }
+        let key = "\(finish.rawValue)-\(Int(bounds.width))x\(Int(bounds.height))@\(screenScale)"
+        guard key != drawnKey else { return }
+        drawnKey = key
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        body.contents = gridImage(Self.grid) { ctx, px in Self.drawBody(ctx, px: px, finish: finish) }
+        spindle.contents = gridImage(CGSize(width: 24, height: 24)) { ctx, px in Self.drawSpindle(ctx, px: px) }
+        cueLever.contents = gridImage(CGSize(width: 14, height: 32)) { ctx, _ in Self.drawLever(ctx, finish: finish) }
+        drawButtons()
+        drawArm()
+        setArmShadow(lifted: armLifted && armAngle > 0.01)
+        CATransaction.commit()
+    }
+
+    // MARK: - Décor fixe
+
+    private static func shadow(_ ctx: CGContext, _ px: CGFloat, dx: CGFloat, dy: CGFloat, blur: CGFloat, _ alpha: CGFloat) {
+        ctx.setShadow(offset: CGSize(width: dx * px, height: dy * px), blur: blur * px, color: gray(0, alpha))
+    }
+
+    private static func disc(_ c: CGPoint, _ r: CGFloat) -> CGRect { CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2) }
+
+    private static func clipped(_ ctx: CGContext, _ path: CGPath, _ draw: () -> Void) {
+        ctx.saveGState()
+        ctx.addPath(path)
+        ctx.clip()
+        draw()
+        ctx.restoreGState()
+    }
+
+    private static func stroke(_ ctx: CGContext, _ path: CGPath, _ color: CGColor, _ width: CGFloat) {
+        ctx.addPath(path)
+        ctx.setStrokeColor(color)
+        ctx.setLineWidth(width)
+        ctx.strokePath()
+    }
+
+    private static func line(_ ctx: CGContext, _ a: CGPoint, _ b: CGPoint, _ color: CGColor, _ width: CGFloat) {
+        ctx.setStrokeColor(color)
+        ctx.setLineWidth(width)
+        ctx.move(to: a)
+        ctx.addLine(to: b)
+        ctx.strokePath()
+    }
+
+    /// Pièce cylindrique vue de dessus, légèrement de face : ombre, flanc de hauteur `h`, dessus.
+    private static func puck(_ ctx: CGContext, _ px: CGFloat, _ c: CGPoint, r: CGFloat, h: CGFloat,
+                             metal: (CGFloat, CGFloat, CGFloat)) {
+        let low = CGPoint(x: c.x, y: c.y - h)
+        ctx.saveGState()
+        shadow(ctx, px, dx: h * 0.7, dy: -h * 0.9, blur: h * 1.3 + 2, 0.55)
+        ctx.setFillColor(tone(metal, 0.4))
+        ctx.fillEllipse(in: disc(low, r))
+        ctx.restoreGState()
+        let side = CGMutablePath()
+        side.addEllipse(in: disc(low, r))
+        side.addRect(CGRect(x: c.x - r, y: c.y - h, width: r * 2, height: h))
+        clipped(ctx, side) {
+            let g = cylinder(metal)
+            Materials.linear(ctx, g.0, g.1, from: CGPoint(x: c.x - r, y: c.y), to: CGPoint(x: c.x + r, y: c.y))
+        }
+        clipped(ctx, CGPath(ellipseIn: disc(c, r), transform: nil)) {
+            Materials.linear(ctx, [tone(metal, 1.45), tone(metal, 0.95), tone(metal, 0.68)], [0, 0.55, 1],
+                             from: CGPoint(x: c.x - r * 0.7, y: c.y + r * 0.7), to: CGPoint(x: c.x + r * 0.7, y: c.y - r * 0.7))
+        }
+        ctx.setStrokeColor(gray(1, 0.35))
+        ctx.setLineWidth(0.6)
+        ctx.strokeEllipse(in: disc(c, r - 0.4))
+    }
+
+    /// Creux usiné dans le socle : fond à l'ombre en haut à gauche, arête à peine éclairée.
+    private static func recess(_ ctx: CGContext, _ path: CGPath) {
+        let b = path.boundingBox
+        clipped(ctx, path) {
+            Materials.linear(ctx, [gray(0, 0.66), gray(0, 0.34)], [0, 1],
+                             from: CGPoint(x: b.minX, y: b.maxY), to: CGPoint(x: b.maxX, y: b.minY))
+        }
+        stroke(ctx, path, gray(1, 0.13), 0.8)
+    }
+
+    private static func drawBody(_ ctx: CGContext, px: CGFloat, finish: DeviceFinish) {
+        let p = Palette.of(finish)
+        let ink = finish.isLight ? gray(0.14, 0.85) : gray(0.94, 0.78)
+        let engraved = finish.isLight ? gray(1, 0.5) : gray(0, 0.6)
+        func label(_ s: String, _ c: CGPoint, _ size: CGFloat = 6, kern: CGFloat = 0.7) {
+            Materials.text(s, in: ctx, center: CGPoint(x: c.x, y: c.y - 0.6), size: size, weight: .semibold,
+                           color: engraved, font: "AvenirNext-DemiBold", kern: kern)
+            Materials.text(s, in: ctx, center: c, size: size, weight: .semibold, color: ink,
+                           font: "AvenirNext-DemiBold", kern: kern)
+        }
+
+        drawDustCover(ctx)
+
+        // Pieds réglables : bague métal et semelle de caoutchouc, visibles sous la façade.
+        for x in [CGFloat(52), 408] {
+            let ring = CGRect(x: x - 23, y: 6, width: 46, height: 12)
+            clipped(ctx, Materials.roundedRect(ring, 3)) {
+                let g = cylinder(p.platter)
+                Materials.linear(ctx, g.0, g.1, from: CGPoint(x: ring.minX, y: 0), to: CGPoint(x: ring.maxX, y: 0))
+            }
+            ctx.setFillColor(gray(0.07))
+            ctx.addPath(Materials.roundedRect(CGRect(x: x - 20, y: 2, width: 40, height: 5), 2))
+            ctx.fillPath()
+        }
+
+        // Socle : façade (l'épaisseur) puis dessus, avec un chanfrein.
+        let outer = CGRect(x: 8, y: 12, width: 444, height: 320)
+        let top = CGRect(x: 8, y: 30, width: 444, height: 302)
+        clipped(ctx, Materials.roundedRect(outer, 15)) {
+            Materials.fill(ctx, outer, finish: finish, seed: 11)
+            ctx.setFillColor(gray(0, finish.isLight ? 0.2 : 0.42))
+            ctx.fill(outer)
+            // La façade tourne : ses extrémités fuient la lumière.
+            Materials.linear(ctx, [gray(1, 0.12), gray(0, 0), gray(0, 0), gray(0, 0.38)], [0, 0.12, 0.86, 1],
+                             from: CGPoint(x: 8, y: 0), to: CGPoint(x: 452, y: 0))
+        }
+        clipped(ctx, Materials.roundedRect(top, 15)) {
             Materials.fill(ctx, top, finish: finish)
+            Materials.linear(ctx, [gray(1, 0.05), gray(0, 0), gray(0, 0.18)], [0, 0.4, 1],
+                             from: CGPoint(x: 8, y: 332), to: CGPoint(x: 452, y: 30))
+        }
+        stroke(ctx, Materials.roundedRect(top.insetBy(dx: 0.9, dy: 0.9), 14.2), gray(1, finish.isLight ? 0.75 : 0.22), 1.4)
+        stroke(ctx, Materials.roundedRect(outer.insetBy(dx: 0.4, dy: 0.4), 15), gray(0, 0.55), 0.8)
+        label("PLATINE", CGPoint(x: 230, y: 21), 9, kern: 5)
+        label("COURROIE  33⅓ · 45", CGPoint(x: 340, y: 21), 5.5)
+
+        drawHinges(ctx, px: px, metal: p.platter)
+        drawPlatterBase(ctx, px: px, metal: p.platter)
+
+        // Adaptateur 45 tours dans son logement.
+        let a = adapterCenter
+        recess(ctx, CGPath(ellipseIn: disc(a, 18), transform: nil))
+        puck(ctx, px, CGPoint(x: a.x, y: a.y + 1.5), r: 14, h: 3, metal: p.arm)
+        let at = CGPoint(x: a.x, y: a.y + 1.5)
+        for i in 0..<3 {   // trois bras à ressort découpés
+            let w = CGFloat(i) * 2 * .pi / 3 + 0.5
+            let slot = CGMutablePath()
+            slot.addArc(center: at, radius: 8.5, startAngle: w, endAngle: w + 1.35, clockwise: false)
+            stroke(ctx, slot, gray(0.05, 0.85), 2.4)
+        }
+        ctx.setFillColor(gray(0.04))
+        ctx.fillEllipse(in: disc(at, 3.6))
+        stroke(ctx, CGPath(ellipseIn: disc(at, 4.2), transform: nil), gray(1, 0.45), 0.7)
+        label("45", CGPoint(x: a.x, y: 277), 6)
+
+        // Marche / arrêt : collerette usinée.
+        recess(ctx, CGPath(ellipseIn: disc(startCenter, 19.5), transform: nil))
+        label("MARCHE·ARRÊT", CGPoint(x: startCenter.x + 4, y: 35.5), 5.5)
+
+        // Touches de vitesse dans leur découpe commune.
+        recess(ctx, Materials.roundedRect(CGRect(x: 401, y: 73, width: 48, height: 34), 5))
+        label("TOURS / MIN", CGPoint(x: 425, y: 65.5), 5.5)
+
+        // Embase du bras, avec ses deux vis de réglage.
+        let pivot = armPivot
+        puck(ctx, px, pivot, r: 27, h: 5, metal: (p.fitting, p.fitting, p.fitting + 0.01))
+        stroke(ctx, CGPath(ellipseIn: disc(pivot, 21), transform: nil), tone(p.platter, 1.1, 0.8), 1.2)
+        for w in [CGFloat(0.65), 3.8] {
+            let s = CGPoint(x: pivot.x + cos(w) * 24, y: pivot.y + sin(w) * 24)
+            ctx.setFillColor(gray(0.55))
+            ctx.fillEllipse(in: disc(s, 1.8))
+            ctx.setFillColor(gray(0.08))
+            ctx.fillEllipse(in: disc(s, 0.8))
+        }
+
+        // Barre de levage : un arc sous le bras, que le levier fait monter.
+        let arc = CGMutablePath()
+        arc.addArc(center: pivot, radius: 48, startAngle: -.pi / 2 - endAngle - 0.04, endAngle: -.pi / 2 + 0.22, clockwise: false)
+        ctx.saveGState()
+        shadow(ctx, px, dx: 3, dy: -4, blur: 4, 0.55)
+        ctx.setLineCap(.round)
+        stroke(ctx, arc, gray(0.06), 7)
+        ctx.restoreGState()
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        stroke(ctx, arc, tone(p.platter, 0.8), 4)
+        stroke(ctx, arc, gray(0.1), 2)
+        ctx.restoreGState()
+
+        // Antipatinage : molette graduée de 0 à 3.
+        let s = antiSkateCenter
+        for i in 0...6 {
+            let w = CGFloat.pi * (1.15 - CGFloat(i) * 1.3 / 6)
+            line(ctx, CGPoint(x: s.x + cos(w) * 13, y: s.y + sin(w) * 13),
+                 CGPoint(x: s.x + cos(w) * (i % 2 == 0 ? 16.5 : 15), y: s.y + sin(w) * (i % 2 == 0 ? 16.5 : 15)), ink, 0.7)
+            if i % 2 == 0 { label("\(i / 2)", CGPoint(x: s.x + cos(w) * 21, y: s.y + sin(w) * 21), 5.5, kern: 0) }
+        }
+        puck(ctx, px, s, r: 11, h: 4, metal: p.arm)
+        for i in 0..<28 {   // moletage
+            let w = CGFloat(i) * .pi / 14
+            line(ctx, CGPoint(x: s.x + cos(w) * 8.6, y: s.y + sin(w) * 8.6),
+                 CGPoint(x: s.x + cos(w) * 11, y: s.y + sin(w) * 11), gray(0, 0.4), 0.7)
+        }
+        line(ctx, CGPoint(x: s.x, y: s.y + 1), CGPoint(x: s.x, y: s.y + 9.5), gray(0.05), 2.6)
+        line(ctx, CGPoint(x: s.x, y: s.y + 2), CGPoint(x: s.x, y: s.y + 9), Materials.rgb(1, 0.35, 0.2), 1.2)
+        label("ANTIPATINAGE", CGPoint(x: s.x, y: 269), 5, kern: 0.3)
+
+        // Relevage : platine du levier et repères haut / bas.
+        puck(ctx, px, cueCenter, r: 9, h: 3, metal: (p.fitting + 0.05, p.fitting + 0.05, p.fitting + 0.06))
+        label("LEVIER", CGPoint(x: cueCenter.x + 3, y: 199), 5.5)
+
+        drawArmRest(ctx, px: px, metal: p.arm, fitting: p.fitting)
+    }
+
+    /// Capot fumé relevé derrière la platine, tenu par les deux charnières.
+    private static func drawDustCover(_ ctx: CGContext) {
+        let cover = CGMutablePath()
+        cover.move(to: CGPoint(x: 16, y: 318))
+        cover.addLine(to: CGPoint(x: 25, y: 350))
+        cover.addQuadCurve(to: CGPoint(x: 35, y: 358), control: CGPoint(x: 27, y: 358))
+        cover.addLine(to: CGPoint(x: 425, y: 358))
+        cover.addQuadCurve(to: CGPoint(x: 435, y: 350), control: CGPoint(x: 433, y: 358))
+        cover.addLine(to: CGPoint(x: 444, y: 318))
+        cover.closeSubpath()
+        clipped(ctx, cover) {
+            Materials.linear(ctx, [Materials.rgb(0.55, 0.58, 0.62, 0.42), Materials.rgb(0.22, 0.24, 0.27, 0.55)], [0, 1],
+                             from: CGPoint(x: 0, y: 358), to: CGPoint(x: 0, y: 328))
+            for (x, w) in [(CGFloat(70), CGFloat(46)), (128, 12), (318, 22)] {   // reflets obliques
+                ctx.setFillColor(gray(1, 0.11))
+                ctx.addLines(between: [CGPoint(x: x, y: 318), CGPoint(x: x + w, y: 318),
+                                       CGPoint(x: x + w + 24, y: 358), CGPoint(x: x + 24, y: 358)])
+                ctx.fillPath()
+            }
+        }
+        stroke(ctx, cover, gray(0.08, 0.6), 1.6)
+        line(ctx, CGPoint(x: 36, y: 356.6), CGPoint(x: 424, y: 356.6), gray(1, 0.75), 1.1)   // arête polie
+        line(ctx, CGPoint(x: 33, y: 351), CGPoint(x: 427, y: 351), gray(1, 0.2), 0.8)        // épaisseur du couvercle
+        for (a, b) in [(CGPoint(x: 24, y: 320), CGPoint(x: 33, y: 351)), (CGPoint(x: 436, y: 320), CGPoint(x: 427, y: 351))] {
+            line(ctx, a, b, gray(1, 0.28), 1)
+        }
+    }
+
+    private static func drawHinges(_ ctx: CGContext, px: CGFloat, metal: (CGFloat, CGFloat, CGFloat)) {
+        for x in [CGFloat(96), 304] {
+            // Patte vissée au socle, axe, et patte qui pince le capot.
+            let foot = CGRect(x: x - 15, y: 317, width: 30, height: 13)
+            ctx.saveGState()
+            shadow(ctx, px, dx: 2, dy: -3, blur: 4, 0.6)
+            ctx.setFillColor(gray(0.14))
+            ctx.addPath(Materials.roundedRect(foot, 2.5))
+            ctx.fillPath()
             ctx.restoreGState()
-            // Chanfrein : un filet de lumière sur l'arête.
-            ctx.addPath(Materials.roundedRect(top.insetBy(dx: 0.8, dy: 0.8), radius - 0.8))
-            ctx.setStrokeColor(Materials.gray(1, finish.isLight ? 0.65 : 0.2))
-            ctx.setLineWidth(1.4)
-            ctx.strokePath()
-            for (i, x) in [13 * k, size.width - 13 * k].enumerated() {
-                for (j, y) in [depth + 12 * k, size.height - 12 * k].enumerated() where !(i == 0 && j == 0) {
-                    Materials.screw(ctx, at: CGPoint(x: x, y: y), radius: 3.2 * k, angle: CGFloat(i * 2 + j) * 0.9 + 0.3)
+            stroke(ctx, Materials.roundedRect(foot.insetBy(dx: 0.5, dy: 0.5), 2.5), gray(1, 0.18), 0.8)
+            for dx in [CGFloat(-9), 9] {
+                Materials.screw(ctx, at: CGPoint(x: x + dx, y: 322.5), radius: 2.2, angle: dx * 0.1)
+            }
+            ctx.setFillColor(gray(0.11))
+            ctx.fill(CGRect(x: x - 9, y: 331, width: 18, height: 11))
+            stroke(ctx, CGPath(rect: CGRect(x: x - 9, y: 331, width: 18, height: 11), transform: nil), gray(1, 0.16), 0.7)
+            let pin = CGRect(x: x - 19, y: 328, width: 38, height: 6)
+            clipped(ctx, Materials.roundedRect(pin, 3)) {
+                Materials.linear(ctx, [tone(metal, 1.7), tone(metal, 0.85), tone(metal, 0.35)], [0, 0.45, 1],
+                                 from: CGPoint(x: 0, y: pin.maxY), to: CGPoint(x: 0, y: pin.minY))
+            }
+            for dx in [CGFloat(-10), 10] { line(ctx, CGPoint(x: x + dx, y: 328), CGPoint(x: x + dx, y: 334), gray(0, 0.55), 1) }
+        }
+    }
+
+    /// Tranche du plateau (le dessus tourne, dans son propre calque) et ombre qu'il porte sur le socle.
+    private static func drawPlatterBase(_ ctx: CGContext, px: CGFloat, metal: (CGFloat, CGFloat, CGFloat)) {
+        let c = platterCenter, R = platterRadius, h: CGFloat = 9
+        let low = CGPoint(x: c.x, y: c.y - h)
+        ctx.saveGState()
+        shadow(ctx, px, dx: 7, dy: -10, blur: 13, 0.72)
+        ctx.setFillColor(gray(0.04))
+        ctx.fillEllipse(in: disc(low, R + 0.5))
+        ctx.restoreGState()
+        let side = CGMutablePath()
+        side.addEllipse(in: disc(low, R))
+        side.addRect(CGRect(x: c.x - R, y: c.y - h, width: R * 2, height: h))
+        side.addEllipse(in: disc(c, R))
+        clipped(ctx, side) {
+            let g = cylinder(metal)
+            Materials.linear(ctx, g.0, g.1, from: CGPoint(x: c.x - R, y: 0), to: CGPoint(x: c.x + R, y: 0))
+        }
+        for (dy, color) in [(CGFloat(3.2), gray(0, 0.45)), (4.4, gray(1, 0.3))] {   // gorge tournée dans la tranche
+            let groove = CGMutablePath()
+            groove.addArc(center: CGPoint(x: c.x, y: c.y - dy), radius: R, startAngle: .pi, endAngle: 0, clockwise: false)
+            stroke(ctx, groove, color, 1.1)
+        }
+    }
+
+    /// Repose-bras : colonne, fourche caoutchoutée sous le tube et verrou ouvert.
+    private static func drawArmRest(_ ctx: CGContext, px: CGFloat, metal: (CGFloat, CGFloat, CGFloat), fitting: CGFloat) {
+        let r = restPoint
+        puck(ctx, px, CGPoint(x: r.x, y: r.y - 1), r: 10.5, h: 6, metal: (fitting + 0.03, fitting + 0.03, fitting + 0.04))
+        let saddle = CGRect(x: r.x - 9, y: r.y - 4.5, width: 18, height: 9)
+        clipped(ctx, Materials.roundedRect(saddle, 2.5)) {
+            Materials.linear(ctx, [tone(metal, 1.5), tone(metal, 0.75)], [0, 1],
+                             from: CGPoint(x: 0, y: saddle.maxY), to: CGPoint(x: 0, y: saddle.minY))
+        }
+        for dx in [CGFloat(-6.4), 6.4] {   // les deux dents de la fourche
+            let tooth = CGRect(x: r.x + dx - 2.2, y: r.y - 6.5, width: 4.4, height: 13)
+            ctx.setFillColor(gray(0.08))
+            ctx.addPath(Materials.roundedRect(tooth, 2))
+            ctx.fillPath()
+            line(ctx, CGPoint(x: tooth.minX + 1, y: tooth.minY + 2), CGPoint(x: tooth.minX + 1, y: tooth.maxY - 2), gray(1, 0.3), 0.8)
+        }
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        line(ctx, CGPoint(x: r.x + 9, y: r.y), CGPoint(x: r.x + 17, y: r.y + 7), tone(metal, 0.5), 3.4)
+        line(ctx, CGPoint(x: r.x + 9, y: r.y + 0.6), CGPoint(x: r.x + 17, y: r.y + 7.6), tone(metal, 1.5), 1.2)
+        ctx.restoreGState()
+    }
+
+    private static func drawSpindle(_ ctx: CGContext, px: CGFloat) {
+        // Dessiné dans un carré de 24 décalé de (4, −4) : l'axe est en (8, 16).
+        let base = CGPoint(x: 8, y: 16)
+        ctx.saveGState()
+        shadow(ctx, px, dx: 1.8, dy: -2.2, blur: 2, 0.65)
+        ctx.setFillColor(gray(0.35))
+        ctx.fillEllipse(in: disc(base, 3.6))
+        ctx.restoreGState()
+        clipped(ctx, CGPath(ellipseIn: disc(base, 3.6), transform: nil)) {
+            Materials.radial(ctx, [gray(1), gray(0.72), gray(0.35)], [0, 0.55, 1],
+                             center: CGPoint(x: base.x - 1.2, y: base.y + 1.2), radius: 5)
+        }
+    }
+
+    private static func drawLever(_ ctx: CGContext, finish: DeviceFinish) {
+        // Repère 14 × 32 : axe en (7, 28), pommeau vers l'avant.
+        let p = Palette.of(finish)
+        ctx.setLineCap(.round)
+        line(ctx, CGPoint(x: 7, y: 28), CGPoint(x: 7, y: 8), tone(p.arm, 0.55), 4)
+        line(ctx, CGPoint(x: 6.2, y: 28), CGPoint(x: 6.2, y: 8), tone(p.arm, 1.6), 1.4)
+        clipped(ctx, CGPath(ellipseIn: disc(CGPoint(x: 7, y: 7), 5.5), transform: nil)) {
+            Materials.radial(ctx, [gray(0.45), gray(0.14), gray(0.05)], [0, 0.55, 1], center: CGPoint(x: 5, y: 9), radius: 8)
+        }
+        clipped(ctx, CGPath(ellipseIn: disc(CGPoint(x: 7, y: 28), 3.5), transform: nil)) {
+            Materials.linear(ctx, [tone(p.arm, 1.7), tone(p.arm, 0.5)], [0, 1], from: CGPoint(x: 4, y: 31), to: CGPoint(x: 10, y: 25))
+        }
+    }
+
+    // MARK: - Boutons (redessinés seulement quand leur état change)
+
+    private func drawButtons() {
+        guard k > 0.05 else { return }
+        let p = Palette.of(finish), playing = self.playing
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        startButton.contents = gridImage(CGSize(width: 36, height: 36)) { ctx, px in
+            let c = CGPoint(x: 18, y: 19)
+            Self.puck(ctx, px, c, r: 15, h: playing ? 2 : 4, metal: p.arm)
+            for i in 0..<44 {
+                let w = CGFloat(i) * .pi / 22
+                Self.line(ctx, CGPoint(x: c.x + cos(w) * 12.4, y: c.y + sin(w) * 12.4),
+                          CGPoint(x: c.x + cos(w) * 15, y: c.y + sin(w) * 15), Self.gray(0, 0.32), 0.7)
+            }
+            Self.clipped(ctx, CGPath(ellipseIn: Self.disc(c, 11), transform: nil)) {
+                Materials.linear(ctx, [Self.tone(p.arm, 0.75), Self.tone(p.arm, 1.5)], [0, 1],
+                                 from: CGPoint(x: 10, y: 27), to: CGPoint(x: 26, y: 11))
+            }
+            // Voyant de marche au centre.
+            ctx.saveGState()
+            if playing { ctx.setShadow(offset: .zero, blur: 5 * px, color: Materials.rgb(0.35, 1, 0.45, 0.95)) }
+            ctx.setFillColor(playing ? Materials.rgb(0.45, 1, 0.55) : Materials.rgb(0.1, 0.2, 0.12))
+            ctx.fillEllipse(in: Self.disc(c, 2.6))
+            ctx.restoreGState()
+        }
+        for (i, b) in speedButtons.enumerated() {
+            let on = (rpm > 40) == (i == 1)
+            let text = i == 0 ? "33" : "45"
+            b.contents = gridImage(CGSize(width: 20, height: 30)) { ctx, px in
+                // Une touche enfoncée descend dans la découpe : flanc plus court, face plus sombre.
+                let lift: CGFloat = on ? 1 : 3.5
+                let face = CGRect(x: 1.5, y: 1.5 + lift, width: 17, height: 24)
+                ctx.saveGState()
+                Self.shadow(ctx, px, dx: 1, dy: -lift * 0.6, blur: lift + 1, 0.6)
+                ctx.setFillColor(Self.tone(p.arm, 0.42))
+                ctx.addPath(Materials.roundedRect(face.offsetBy(dx: 0, dy: -lift), 3))
+                ctx.fillPath()
+                ctx.restoreGState()
+                Self.clipped(ctx, Materials.roundedRect(face, 3)) {
+                    Materials.linear(ctx, on ? [Self.tone(p.arm, 0.72), Self.tone(p.arm, 1.02)]
+                                             : [Self.tone(p.arm, 1.45), Self.tone(p.arm, 0.8)], [0, 1],
+                                     from: CGPoint(x: 0, y: face.maxY), to: CGPoint(x: 0, y: face.minY))
                 }
+                Self.stroke(ctx, Materials.roundedRect(face.insetBy(dx: 0.4, dy: 0.4), 2.8), Self.gray(1, on ? 0.18 : 0.45), 0.7)
+                let dark = p.arm.0 > 0.5
+                Materials.text(text, in: ctx, center: CGPoint(x: 10, y: face.minY + 8), size: 8.5, weight: .bold,
+                               color: dark ? Self.gray(0.08) : Self.gray(0.94), font: "AvenirNext-DemiBold")
+                ctx.saveGState()
+                if on { ctx.setShadow(offset: .zero, blur: 4 * px, color: Materials.rgb(1, 0.45, 0.1, 1)) }
+                ctx.setFillColor(on ? Materials.rgb(1, 0.6, 0.15) : Materials.rgb(0.22, 0.12, 0.08))
+                ctx.addPath(Materials.roundedRect(CGRect(x: 5, y: face.maxY - 6.5, width: 10, height: 3), 1.5))
+                ctx.fillPath()
+                ctx.restoreGState()
             }
         }
-        let ink = finish.isLight ? Self.gray(0.18) : Self.gray(0.85)
-        for label in [startLabel] + speedLabels { label.foregroundColor = ink }
-        badge.foregroundColor = ink
-    }
-
-    private static func blockImage(size: CGSize, radius: CGFloat, scale: CGFloat) -> CGImage? {
-        Materials.image(size, scale: scale) { ctx in
-            let box = CGRect(origin: .zero, size: size)
-            ctx.addPath(Materials.roundedRect(box, radius))
-            ctx.clip()
-            Materials.linear(ctx, [gray(0.42), gray(0.2), gray(0.13), gray(0.24)], [0, 0.35, 0.8, 1],
-                             from: CGPoint(x: 0, y: size.height), to: .zero)
-            ctx.addPath(Materials.roundedRect(box.insetBy(dx: 0.6, dy: 0.6), radius))
-            ctx.setStrokeColor(gray(1, 0.22))
-            ctx.setLineWidth(1)
-            ctx.strokePath()
-        }
-    }
-
-    /// Bouton tourné dans l'aluminium : moletage sur la tranche, face bombée.
-    private static func knobImage(diameter d: CGFloat, scale: CGFloat) -> CGImage? {
-        Materials.image(CGSize(width: d, height: d), scale: scale) { ctx in
-            let box = CGRect(x: 0, y: 0, width: d, height: d), c = CGPoint(x: d / 2, y: d / 2)
-            ctx.addEllipse(in: box)
-            ctx.clip()
-            Materials.linear(ctx, [gray(0.9), gray(0.42), gray(0.66)], [0, 0.6, 1],
-                             from: CGPoint(x: 0, y: d), to: CGPoint(x: d, y: 0))
-            ctx.setStrokeColor(gray(0.12, 0.45))
-            ctx.setLineWidth(max(0.5, d * 0.025))
-            for i in 0..<36 {
-                let a = CGFloat(i) * .pi / 18
-                ctx.move(to: CGPoint(x: c.x + cos(a) * d * 0.4, y: c.y + sin(a) * d * 0.4))
-                ctx.addLine(to: CGPoint(x: c.x + cos(a) * d * 0.5, y: c.y + sin(a) * d * 0.5))
-            }
-            ctx.strokePath()
-            ctx.addEllipse(in: box.insetBy(dx: d * 0.14, dy: d * 0.14))
-            ctx.clip()
-            Materials.radial(ctx, [gray(0.93), gray(0.68), gray(0.52)], [0, 0.6, 1],
-                             center: CGPoint(x: d * 0.38, y: d * 0.66), radius: d * 0.7)
-        }
+        CATransaction.commit()
     }
 
     /// Sillons du reflet : opaques et translucides en alternance, de l'étiquette au bord.
@@ -305,349 +757,152 @@ final class TurntableView: NSView {
         }
     }
 
-    // MARK: - Mise à jour depuis la musique
+    // MARK: - Bras (image unique, dans son propre repère)
 
-    func update(artwork: NSImage?, playing: Bool, progress: Double, trackID: String?, rpm: Double,
-                finish: DeviceFinish = .walnut) {
-        if finish != self.finish {
-            self.finish = finish
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            drawPlinth()
-            CATransaction.commit()
-        }
-        if artwork !== self.artwork || renderedSize != bounds.size {
-            self.artwork = artwork
-            renderRecord()
-        }
-        if rpm != self.rpm {
-            self.rpm = rpm
-            installSpin(keepAngle: true)
-            updateSpeedLEDs()
-        }
-        let newTrack = trackID != self.trackID
-        if trackID == nil && self.trackID != nil { parkArm() }   // plus rien ne joue : bras sur son support
-        self.trackID = trackID
-        self.progress = progress
+    /// Cadre de l'image du bras autour du pivot (unités de grille).
+    private static let armBox = CGRect(x: -34, y: -(armLength + 10), width: 80, height: armLength + 66)
 
-        if newTrack && self.playing && playing {
-            // Changement de morceau : le bras se lève et revient au début du disque.
-            cueArm(to: angle(for: 0), lowerAfter: true)
-        }
-        if playing != self.playing {
-            self.playing = playing
-            if playing {
-                rampPlatter(to: 1, duration: 1.1)          // courroie : le plateau lourd prend sa vitesse
-                cueArm(to: angle(for: progress), lowerAfter: true)
-                startCreep()
-            } else {
-                stopCreep()
-                liftArm()
-                rampPlatter(to: 0, duration: 2.2)          // le plateau ralentit longtemps sur son élan
-            }
-        }
-    }
-
-    private func angle(for progress: Double) -> CGFloat {
-        leadInAngle + (endAngle - leadInAngle) * CGFloat(min(max(progress, 0), 1))
-    }
-
-    // MARK: - Géométrie
-
-    private var k: CGFloat { bounds.height / 360 }        // échelle des petits éléments
-
-    private var startCenter: CGPoint { CGPoint(x: bounds.width * 0.075, y: bounds.height * 0.1) }
-    private var speedCenters: [CGPoint] {
-        [CGPoint(x: bounds.width * 0.055, y: bounds.height * 0.235),
-         CGPoint(x: bounds.width * 0.165, y: bounds.height * 0.06)]
-    }
-    private var cuePoint: CGPoint { CGPoint(x: pivot.x + 32 * k, y: pivot.y - 36 * k) }
-
-    override func layout() {
-        super.layout()
-        let b = bounds
-        let w = b.width, h = b.height
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-
-        plinth.frame = b.insetBy(dx: 6, dy: 6)
-        plinth.shadowPath = Materials.roundedRect(plinth.bounds, 14 * k)
-        drawPlinth()
-        for (i, hinge) in hinges.enumerated() {
-            hinge.frame = CGRect(x: w * (i == 0 ? 0.12 : 0.74), y: h - 6 - 5 * k, width: 34 * k, height: 9 * k)
-        }
-
-        platterRadius = h * 0.42
-        center = CGPoint(x: w * 0.40, y: h * 0.5)
-        discRadius = platterRadius - 5 * k
-        platterWell.frame = CGRect(x: center.x - platterRadius - 4, y: center.y - platterRadius - 4,
-                                   width: (platterRadius + 4) * 2, height: (platterRadius + 4) * 2)
-        platterWell.cornerRadius = platterRadius + 4
-        platterWell.shadowPath = CGPath(ellipseIn: platterWell.bounds, transform: nil)
-        platterWell.shadowOffset = CGSize(width: 5 * k, height: -7 * k)
-        platterWell.shadowRadius = 7 * k
-
-        record.bounds = CGRect(x: 0, y: 0, width: platterRadius * 2, height: platterRadius * 2)
-        record.position = center
-        sheen.bounds = record.bounds
-        sheen.position = center
-        sheen.setAffineTransform(CGAffineTransform(rotationAngle: 0.55))
-        let screenScale = window?.backingScaleFactor ?? 2
-        sheenMask.frame = sheen.bounds
-        sheenMask.contents = Self.grooveMask(size: platterRadius * 2, outer: discRadius * 0.96, scale: screenScale)
-        rim.bounds = record.bounds
-        rim.position = center
-        let ring = CGMutablePath()
-        let full = CGRect(origin: .zero, size: record.bounds.size)
-        ring.addEllipse(in: full)
-        ring.addEllipse(in: full.insetBy(dx: platterRadius - discRadius, dy: platterRadius - discRadius))
-        rimMask.frame = rim.bounds
-        rimMask.path = ring
-
-        badge.string = "PLATINE"
-        badge.font = NSFont.systemFont(ofSize: 9 * k, weight: .heavy)
-        badge.fontSize = 9 * k
-        badge.frame = CGRect(x: w * 0.72 - 40 * k, y: h * 0.055, width: 80 * k, height: 12 * k)
-
-        let s = 9 * k
-        spindle.frame = CGRect(x: center.x - s / 2, y: center.y - s / 2, width: s, height: s)
-        spindle.cornerRadius = s / 2
-
-        // Moteur et courroie (coin supérieur gauche).
-        let pulleyCenter = CGPoint(x: w * 0.075, y: h * 0.9)
-        let pr = 9 * k
-        motorPlate.frame = CGRect(x: pulleyCenter.x - 17 * k, y: pulleyCenter.y - 17 * k, width: 34 * k, height: 34 * k)
-        motorPlate.cornerRadius = 8 * k
-        pulley.bounds = CGRect(x: 0, y: 0, width: pr * 2, height: pr * 2)
-        pulley.position = pulleyCenter
-        pulley.cornerRadius = pr
-        pulley.contents = Self.pulleyImage(radius: pr, scale: window?.backingScaleFactor ?? 2)
-        belt.path = Self.beltPath(big: center, bigRadius: platterRadius + 1, small: pulleyCenter, smallRadius: pr + 1)
-
-        // Bras : pivot en haut à droite ; longueur effective un peu supérieure à la distance
-        // pivot-axe (porte-à-faux), comme un vrai bras.
-        pivot = CGPoint(x: w * 0.865, y: h * 0.8)
-        armLength = hypot(pivot.x - center.x, pivot.y - center.y) * 1.055
-        computeArmAngles()
-        armRoot.bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
-        armRoot.position = pivot
-        armWobble.frame = armRoot.bounds
-        drawArm()
-        armRoot.setAffineTransform(CGAffineTransform(rotationAngle: -armAngle))
-
-        // Support du bras : le tube s'y pose au repos (bras vertical, le long du bord droit).
-        let rest = CGPoint(x: pivot.x, y: pivot.y - armLength * 0.78)
-        armRest.frame = CGRect(x: rest.x - 8 * k, y: rest.y - 5 * k, width: 16 * k, height: 10 * k)
-        armRest.cornerRadius = 3 * k
-
-        let asR = 9 * k
-        antiSkate.frame = CGRect(x: pivot.x - 36 * k - asR, y: pivot.y + 22 * k - asR, width: asR * 2, height: asR * 2)
-        antiSkate.cornerRadius = asR
-
-        let cue = cuePoint
-        cueBase.frame = CGRect(x: cue.x - 7 * k, y: cue.y - 7 * k, width: 14 * k, height: 14 * k)
-        cueBase.cornerRadius = 4 * k
-        cueLever.bounds = CGRect(x: 0, y: 0, width: 4 * k, height: 20 * k)
-        cueLever.cornerRadius = 2 * k
-        cueLever.position = cue
-        cueLever.setAffineTransform(CGAffineTransform(rotationAngle: armLifted ? 0.55 : 0))
-
-        // Boutons ronds.
-        layoutButton(startButton, label: startLabel, at: startCenter, radius: 13 * k, labelOffset: CGPoint(x: 0, y: 17 * k))
-        for i in 0..<2 {
-            let offset = i == 0 ? CGPoint(x: 0, y: 12 * k) : CGPoint(x: 16 * k, y: -4 * k)
-            layoutButton(speedButtons[i], label: speedLabels[i], at: speedCenters[i], radius: 8 * k, labelOffset: offset)
-            let l = 2.6 * k
-            speedLEDs[i].frame = CGRect(x: speedCenters[i].x - l, y: speedCenters[i].y - l, width: l * 2, height: l * 2)
-            speedLEDs[i].cornerRadius = l
-        }
-        updateSpeedLEDs()
-        // Charnières, plot moteur et support du bras : métal sombre avec son relief.
-        for block in hinges + [motorPlate, armRest, cueBase] {
-            block.contents = Self.blockImage(size: block.bounds.size, radius: block.cornerRadius, scale: screenScale)
-            block.borderWidth = 0
-            block.backgroundColor = nil
-        }
-        // Pièces métalliques : même aluminium tourné partout.
-        for knob in [startButton] + speedButtons + [antiSkate, spindle] {
-            knob.contents = Self.knobImage(diameter: knob.bounds.width, scale: screenScale)
-            knob.borderWidth = 0
-            knob.backgroundColor = nil
-        }
-        CATransaction.commit()
-
-        if renderedSize != b.size { renderRecord() }
-    }
-
-    private func layoutButton(_ button: CALayer, label: CATextLayer, at c: CGPoint, radius r: CGFloat, labelOffset: CGPoint) {
-        button.frame = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
-        button.cornerRadius = r
-        let fs = 7.5 * k
-        label.fontSize = fs
-        label.font = NSFont.systemFont(ofSize: fs, weight: .semibold)
-        label.frame = CGRect(x: c.x + labelOffset.x - 20 * k, y: c.y + labelOffset.y - fs * 0.6, width: 40 * k, height: fs * 1.4)
-    }
-
-    /// Courroie : les deux tangentes extérieures et l'arc autour de la poulie (le reste passe sous le plateau).
-    private static func beltPath(big: CGPoint, bigRadius R: CGFloat, small: CGPoint, smallRadius r: CGFloat) -> CGPath {
-        let d = hypot(small.x - big.x, small.y - big.y)
-        let theta = atan2(small.y - big.y, small.x - big.x)
-        let alpha = acos(max(-1, min(1, (R - r) / d)))
-        func pt(_ c: CGPoint, _ rad: CGFloat, _ a: CGFloat) -> CGPoint { CGPoint(x: c.x + rad * cos(a), y: c.y + rad * sin(a)) }
-        let p = CGMutablePath()
-        p.move(to: pt(big, R, theta + alpha))
-        p.addLine(to: pt(small, r, theta + alpha))
-        p.addArc(center: small, radius: r, startAngle: theta + alpha, endAngle: theta - alpha, clockwise: true)
-        p.addLine(to: pt(big, R, theta - alpha))
-        return p
-    }
-
-    /// Poulie usinée : quelques rainures pour qu'on la voie tourner.
-    private static func pulleyImage(radius: CGFloat, scale: CGFloat) -> CGImage? {
-        let px = Int(radius * 2 * scale)
-        guard px > 4, let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                                          space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let r = CGFloat(px) / 2
-        ctx.setFillColor(gray(0.72))
-        ctx.fillEllipse(in: CGRect(x: 0, y: 0, width: px, height: px))
-        ctx.setFillColor(gray(0.5))
-        ctx.fillEllipse(in: CGRect(x: r * 0.35, y: r * 0.35, width: r * 1.3, height: r * 1.3))
-        ctx.setStrokeColor(gray(0.3))
-        ctx.setLineWidth(max(1, r * 0.12))
-        for i in 0..<3 {
-            let a = CGFloat(i) * 2 * .pi / 3
-            ctx.move(to: CGPoint(x: r + cos(a) * r * 0.35, y: r + sin(a) * r * 0.35))
-            ctx.addLine(to: CGPoint(x: r + cos(a) * r * 0.92, y: r + sin(a) * r * 0.92))
-        }
-        ctx.strokePath()
-        ctx.setFillColor(gray(0.9))
-        ctx.fillEllipse(in: CGRect(x: r * 0.8, y: r * 0.8, width: r * 0.4, height: r * 0.4))
-        return ctx.makeImage()
-    }
-
-    /// Angles du bras pour que la pointe soit au bord du disque (début) puis près de l'étiquette (fin).
-    private func computeArmAngles() {
-        func radius(at phi: CGFloat) -> CGFloat {
-            let tip = CGPoint(x: pivot.x - armLength * sin(phi), y: pivot.y - armLength * cos(phi))
-            return hypot(tip.x - center.x, tip.y - center.y)
-        }
-        // Le rayon diminue jusqu'à l'angle où le bras pointe vers l'axe : on cherche avant.
-        let towardSpindle = atan2(pivot.x - center.x, pivot.y - center.y)
-        func solve(_ target: CGFloat) -> CGFloat {
-            var lo: CGFloat = 0, hi: CGFloat = towardSpindle
-            for _ in 0..<40 {
-                let mid = (lo + hi) / 2
-                if radius(at: mid) > target { lo = mid } else { hi = mid }
-            }
-            return (lo + hi) / 2
-        }
-        leadInAngle = solve(discRadius * 0.955)
-        endAngle = solve(discRadius * 0.41)
-    }
-
-    /// Bras vu de dessus, pointant vers le bas (−y) depuis le pivot (0, 0).
     private func drawArm() {
-        armBody.sublayers?.forEach { $0.removeFromSuperlayer() }
-        let L = armLength
-        let k = self.k
-
-        // Tige arrière et contrepoids (derrière le pivot).
-        let stub = CAGradientLayer()
-        stub.colors = [Self.gray(0.85), Self.gray(0.5)]
-        stub.startPoint = CGPoint(x: 0, y: 0.5)
-        stub.endPoint = CGPoint(x: 1, y: 0.5)
-        stub.frame = CGRect(x: -2.5 * k, y: 0, width: 5 * k, height: 26 * k)
-        armBody.addSublayer(stub)
-        let weight = CAGradientLayer()
-        weight.colors = [Self.gray(0.6), Self.gray(0.95), Self.gray(0.55), Self.gray(0.35)]
-        weight.locations = [0, 0.35, 0.7, 1]
-        weight.startPoint = CGPoint(x: 0, y: 0.5)
-        weight.endPoint = CGPoint(x: 1, y: 0.5)
-        weight.frame = CGRect(x: -12 * k, y: 22 * k, width: 24 * k, height: 24 * k)
-        weight.cornerRadius = 3 * k
-        armBody.addSublayer(weight)
-        for i in 0..<3 {   // rainures de réglage du contrepoids
-            let g = CALayer()
-            g.backgroundColor = Self.gray(0.25, 0.7)
-            g.frame = CGRect(x: -12 * k, y: (27 + CGFloat(i) * 6) * k, width: 24 * k, height: 1)
-            armBody.addSublayer(g)
+        let frame = Self.armBox, k = self.k, p = Palette.of(finish)
+        armBody.contents = gridImage(frame.size) { ctx, px in
+            ctx.translateBy(x: -frame.minX, y: -frame.minY)
+            Self.drawTonearm(ctx, px: px, palette: p)
         }
-
-        // Tube métallique.
-        let tubeEnd = L - 24 * k
-        let tube = CAGradientLayer()
-        tube.colors = [Self.gray(0.6), Self.gray(0.97), Self.gray(0.7), Self.gray(0.45)]
-        tube.locations = [0, 0.35, 0.65, 1]
-        tube.startPoint = CGPoint(x: 0, y: 0.5)
-        tube.endPoint = CGPoint(x: 1, y: 0.5)
-        tube.frame = CGRect(x: -2.6 * k, y: -tubeEnd, width: 5.2 * k, height: tubeEnd)
-        tube.cornerRadius = 2.6 * k
-        armBody.addSublayer(tube)
-        // Bague de serrage de la tête.
-        let collar = CALayer()
-        collar.backgroundColor = Self.gray(0.3)
-        collar.frame = CGRect(x: -3.6 * k, y: -tubeEnd - 2 * k, width: 7.2 * k, height: 6 * k)
-        collar.cornerRadius = 1.5 * k
-        armBody.addSublayer(collar)
-
-        // Porte-cellule fixé au bout du tube, décalé (~22°) vers l'axe, avec lève-doigt et cellule rouge.
-        let shell = CALayer()
-        shell.bounds = CGRect(x: 0, y: 0, width: 13 * k, height: 26 * k)
-        shell.anchorPoint = CGPoint(x: 0.5, y: 1)            // attache sur la bague du tube
-        shell.position = CGPoint(x: 0, y: -tubeEnd + 1 * k)
-        shell.setAffineTransform(CGAffineTransform(rotationAngle: -0.38))
-        let plate = CAShapeLayer()
-        let pw = 13 * k, ph = 26 * k
-        let platePath = CGMutablePath()
-        platePath.move(to: CGPoint(x: pw * 0.15, y: 0))
-        platePath.addLine(to: CGPoint(x: pw * 0.85, y: 0))
-        platePath.addLine(to: CGPoint(x: pw, y: ph * 0.75))
-        platePath.addLine(to: CGPoint(x: pw * 0.7, y: ph))
-        platePath.addLine(to: CGPoint(x: pw * 0.3, y: ph))
-        platePath.addLine(to: CGPoint(x: 0, y: ph * 0.75))
-        platePath.closeSubpath()
-        plate.path = platePath
-        plate.fillColor = Self.gray(0.22)
-        plate.strokeColor = Self.gray(0.5)
-        plate.lineWidth = 0.8
-        shell.addSublayer(plate)
-        let cartridge = CALayer()
-        cartridge.backgroundColor = NSColor(calibratedRed: 0.72, green: 0.1, blue: 0.1, alpha: 1).cgColor
-        cartridge.frame = CGRect(x: pw * 0.22, y: ph * 0.05, width: pw * 0.56, height: ph * 0.42)
-        cartridge.cornerRadius = 1.5 * k
-        shell.addSublayer(cartridge)
-        let lift = CALayer()                                   // lève-doigt
-        lift.backgroundColor = Self.gray(0.65)
-        lift.frame = CGRect(x: pw * 0.85, y: ph * 0.45, width: 9 * k, height: 2.4 * k)
-        lift.cornerRadius = 1.2 * k
-        shell.addSublayer(lift)
-        armBody.addSublayer(shell)
-
-        // Pivot à cardan.
-        let base = CALayer()
-        base.frame = CGRect(x: -17 * k, y: -17 * k, width: 34 * k, height: 34 * k)
-        base.cornerRadius = 17 * k
-        base.backgroundColor = Self.gray(0.16)
-        base.borderWidth = 1.5
-        base.borderColor = Self.gray(0.42)
-        armBody.addSublayer(base)
-        let gimbal = CAGradientLayer()
-        gimbal.type = .radial
-        gimbal.colors = [Self.gray(0.95), Self.gray(0.45)]
-        gimbal.startPoint = CGPoint(x: 0.35, y: 0.65)
-        gimbal.endPoint = CGPoint(x: 1, y: 0)
-        gimbal.frame = CGRect(x: -9 * k, y: -9 * k, width: 18 * k, height: 18 * k)
-        gimbal.cornerRadius = 9 * k
-        armBody.addSublayer(gimbal)
+        // Le point d'ancrage du calque est le pivot : le bras pivote et grossit autour de lui.
+        armBody.bounds = CGRect(x: 0, y: 0, width: frame.width * k, height: frame.height * k)
+        armBody.anchorPoint = CGPoint(x: -frame.minX / frame.width, y: -frame.minY / frame.height)
+        armBody.position = CGPoint(x: 0.5, y: 0.5)
     }
+
+    /// Cylindre couché le long du bras (axe vertical) : reflet à gauche.
+    private static func barrel(_ ctx: CGContext, _ rect: CGRect, _ metal: (CGFloat, CGFloat, CGFloat), corner: CGFloat) {
+        clipped(ctx, Materials.roundedRect(rect, corner)) {
+            let g = cylinder(metal)
+            Materials.linear(ctx, g.0, g.1, from: CGPoint(x: rect.minX, y: 0), to: CGPoint(x: rect.maxX, y: 0))
+        }
+    }
+
+    private static func drawTonearm(_ ctx: CGContext, px: CGFloat, palette p: Palette) {
+        let black = (p.fitting, p.fitting, p.fitting + 0.01)
+
+        // Tige arrière.
+        barrel(ctx, CGRect(x: -3, y: 2, width: 6, height: 52), p.arm, corner: 1.5)
+        // Bague de force d'appui : noire, graduée, devant le contrepoids.
+        let dial = CGRect(x: -13.5, y: 19, width: 27, height: 10)
+        barrel(ctx, dial, black, corner: 2)
+        for i in 0...10 {
+            let x = -11 + CGFloat(i) * 2.2
+            line(ctx, CGPoint(x: x, y: dial.minY), CGPoint(x: x, y: dial.minY + (i % 5 == 0 ? 3.4 : 2)), gray(0.95), 0.6)
+        }
+        for (i, x) in [CGFloat(-10), 0, 10].enumerated() {
+            Materials.text("\(i)", in: ctx, center: CGPoint(x: x, y: dial.minY + 6.6), size: 5, weight: .bold, color: gray(0.97))
+        }
+        // Contrepoids : masse tournée, filetée à l'arrière.
+        barrel(ctx, CGRect(x: -12.5, y: 29.5, width: 25, height: 22), p.arm, corner: 3)
+        for y in [CGFloat(33), 46, 48.5] {
+            line(ctx, CGPoint(x: -12.5, y: y), CGPoint(x: 12.5, y: y), gray(0, 0.4), 0.8)
+            line(ctx, CGPoint(x: -12.5, y: y - 0.9), CGPoint(x: 12.5, y: y - 0.9), gray(1, 0.3), 0.6)
+        }
+        line(ctx, CGPoint(x: 0, y: 20), CGPoint(x: 0, y: 23), Materials.rgb(1, 0.35, 0.2), 1.4)   // repère fixe
+
+        // Tube en S : trois passes pour le volume.
+        let c = tubeCurve
+        let tube = CGMutablePath()
+        tube.move(to: c.p0)
+        tube.addCurve(to: c.p3, control1: c.c1, control2: c.c2)
+        ctx.saveGState()
+        ctx.setLineCap(.butt)
+        stroke(ctx, tube, tone(p.arm, 0.4), 6.2)
+        stroke(ctx, tube, tone(p.arm, 0.9), 4.6)
+        ctx.translateBy(x: -0.9, y: 0)
+        stroke(ctx, tube, tone(p.arm, 1.75), 1.5)
+        ctx.restoreGState()
+
+        // Porte-cellule démontable, dans son propre repère (bague en 0, vers −y).
+        ctx.saveGState()
+        ctx.translateBy(x: c.p3.x, y: c.p3.y)
+        ctx.rotate(by: headOffset)
+        let L = headLength
+        // Levier de doigt : crochet recourbé sur le côté extérieur.
+        let finger = CGMutablePath()
+        finger.move(to: CGPoint(x: 5, y: -12))
+        finger.addQuadCurve(to: CGPoint(x: 16, y: -7), control: CGPoint(x: 14, y: -13))
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        stroke(ctx, finger, tone(p.arm, 0.45), 3)
+        stroke(ctx, finger, tone(p.arm, 1.6), 1.2)
+        ctx.restoreGState()
+        // Cellule : sa couleur dépasse à l'avant et sur les côtés ; le diamant est à la pointe.
+        let nose = CGMutablePath()
+        nose.addLines(between: [CGPoint(x: -6, y: -13), CGPoint(x: 6, y: -13), CGPoint(x: 5, y: -L + 2),
+                                CGPoint(x: 2, y: -L - 1), CGPoint(x: -2, y: -L - 1), CGPoint(x: -5, y: -L + 2)])
+        nose.closeSubpath()
+        clipped(ctx, nose) {
+            Materials.linear(ctx, [tone(p.cartridge, 1.35), tone(p.cartridge, 1), tone(p.cartridge, 0.6)], [0, 0.5, 1],
+                             from: CGPoint(x: -6, y: 0), to: CGPoint(x: 6, y: 0))
+        }
+        ctx.setFillColor(gray(0.95))
+        ctx.fillEllipse(in: disc(CGPoint(x: 0, y: -L), 1.1))
+        // Coque : plaque effilée, deux vis fendues dans leurs lumières.
+        let shell = CGMutablePath()
+        shell.addLines(between: [CGPoint(x: -4.4, y: -2), CGPoint(x: 4.4, y: -2), CGPoint(x: 7, y: -19),
+                                 CGPoint(x: 4.5, y: -21.5), CGPoint(x: -4.5, y: -21.5), CGPoint(x: -7, y: -19)])
+        shell.closeSubpath()
+        clipped(ctx, shell) {
+            Materials.linear(ctx, [tone(black, 2.0), tone(black, 1.15), tone(black, 0.6)], [0, 0.45, 1],
+                             from: CGPoint(x: -7, y: 0), to: CGPoint(x: 7, y: 0))
+        }
+        stroke(ctx, shell, gray(1, 0.4), 0.6)
+        for x in [CGFloat(-3), 3] {
+            line(ctx, CGPoint(x: x, y: -11), CGPoint(x: x, y: -18), gray(0, 0.65), 1.8)
+            Materials.screw(ctx, at: CGPoint(x: x, y: -16), radius: 1.9, angle: x * 0.4)
+        }
+        // Bague de serrage et les quatre fils de la cellule.
+        for (i, color) in [Materials.rgb(0.9, 0.15, 0.1), Materials.rgb(0.95, 0.95, 0.95),
+                           Materials.rgb(0.15, 0.6, 0.25), Materials.rgb(0.15, 0.35, 0.85)].enumerated() {
+            line(ctx, CGPoint(x: -2.4 + CGFloat(i) * 1.6, y: -4), CGPoint(x: -3 + CGFloat(i) * 2, y: -10), color, 0.7)
+        }
+        barrel(ctx, CGRect(x: -4.8, y: -3, width: 9.6, height: 9), p.arm, corner: 1.5)
+        for y in [CGFloat(0), 1.6, 3.2] { line(ctx, CGPoint(x: -4.8, y: y), CGPoint(x: 4.8, y: y), gray(0, 0.4), 0.6) }
+        ctx.restoreGState()
+
+        // Manchon amortisseur près du pivot.
+        barrel(ctx, CGRect(x: -4.6, y: -46, width: 8.4, height: 22), black, corner: 2)
+
+        // Cardan : anneau, deux roulements, chape.
+        ctx.saveGState()
+        shadow(ctx, px, dx: 2, dy: -3, blur: 4, 0.5)
+        stroke(ctx, CGPath(ellipseIn: disc(.zero, 13.5), transform: nil), tone(p.arm, 0.55), 5.5)
+        ctx.restoreGState()
+        stroke(ctx, CGPath(ellipseIn: disc(.zero, 14), transform: nil), tone(p.arm, 1.15), 2.6)
+        stroke(ctx, CGPath(ellipseIn: disc(CGPoint(x: -0.6, y: 0.6), 14.6), transform: nil), tone(p.arm, 1.7, 0.8), 0.8)
+        for x in [CGFloat(-13.5), 13.5] {
+            clipped(ctx, CGPath(ellipseIn: disc(CGPoint(x: x, y: 0), 3.6), transform: nil)) {
+                Materials.radial(ctx, [gray(0.95), gray(0.3)], [0, 1], center: CGPoint(x: x - 1, y: 1), radius: 4.5)
+            }
+            line(ctx, CGPoint(x: x - 1.6, y: -0.8), CGPoint(x: x + 1.6, y: 0.8), gray(0.1), 0.9)
+        }
+        barrel(ctx, CGRect(x: -6.5, y: -9.5, width: 13, height: 19), p.arm, corner: 4)
+        clipped(ctx, CGPath(ellipseIn: disc(.zero, 4), transform: nil)) {
+            Materials.radial(ctx, [tone(p.arm, 1.8), tone(p.arm, 0.5)], [0, 1], center: CGPoint(x: -1.3, y: 1.3), radius: 6)
+        }
+    }
+
+    // MARK: - Plateau qui tourne
 
     private func renderRecord() {
-        renderedSize = bounds.size
-        let pr = bounds.height * 0.42
-        guard pr > 10 else { return }
-        let renderer = ImageRenderer(content: PlatterDisc(artwork: artwork, platterSize: pr * 2, discSize: (pr - 5 * k) * 2))
-        renderer.scale = window?.backingScaleFactor ?? 2
+        guard k > 0.05 else { return }
+        let hasRecord = trackID != nil
+        let key = "\(drawnKey)-\(hasRecord)"                // une nouvelle pochette vide aussi recordKey
+        guard key != recordKey else { return }
+        recordKey = key
+        let p = Palette.of(finish), k = self.k
+        let view = PlatterDisc(artwork: artwork, hasRecord: hasRecord,
+                               platterSize: Self.platterRadius * 2 * k, matSize: Self.matRadius * 2 * k,
+                               discSize: Self.recordRadius * 2 * k,
+                               metal: Color(cgColor: Self.tone(p.platter, 1)), mat: Color(cgColor: Self.tone(p.mat, 1)))
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = screenScale
         // Nouvelle étiquette en fondu (la pochette arrive souvent un instant après le titre).
         if record.contents != nil {
             let fade = CATransition()
@@ -655,17 +910,15 @@ final class TurntableView: NSView {
             fade.duration = 0.45
             record.add(fade, forKey: "label")
         }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         record.contents = renderer.cgImage
+        sheen.isHidden = !hasRecord
+        CATransaction.commit()
         if record.animation(forKey: "spin") == nil { installSpin(keepAngle: false) }
     }
 
-    private func updateSpeedLEDs() {
-        let fast = rpm > 40
-        speedLEDs[0].backgroundColor = (fast ? NSColor(white: 0.3, alpha: 1) : NSColor.systemRed).cgColor
-        speedLEDs[1].backgroundColor = (fast ? NSColor.systemRed : NSColor(white: 0.3, alpha: 1)).cgColor
-    }
-
-    // MARK: - Rotation du disque et de la poulie
+    // MARK: - Rotation du plateau
 
     private var currentDiscAngle: CGFloat {
         (record.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat) ?? 0
@@ -687,33 +940,20 @@ final class TurntableView: NSView {
         record.speed = 1
         record.add(spin, forKey: "spin")
 
-        // Poulie : beaucoup plus petite, elle tourne bien plus vite (rapport ≈ rayon du plateau / rayon de la poulie).
-        let pulleySpin = CABasicAnimation(keyPath: "transform.rotation.z")
-        pulleySpin.fromValue = 0
-        pulleySpin.toValue = -2 * Double.pi
-        pulleySpin.duration = (60 / max(rpm, 1)) / 8
-        pulleySpin.repeatCount = .infinity
-        pulley.removeAnimation(forKey: "spin")
-        pulley.timeOffset = 0
-        pulley.beginTime = 0
-        pulley.speed = 1
-        pulley.add(pulleySpin, forKey: "spin")
-
-        setSpeed(keepAngle ? speed : (playing ? 1 : 0))
+        setSpeed(Motion.reduced ? 0 : (keepAngle ? speed : (playing ? 1 : 0)))
     }
 
     /// Change la vitesse sans saut : le disque repart exactement de l'angle où il est.
-    private func setSpeed(_ speed: Float, includeDisc: Bool = true) {
-        for l in includeDisc ? [record, pulley] : [pulley] {
-            let now = l.convertTime(CACurrentMediaTime(), from: nil)
-            l.timeOffset = now
-            l.beginTime = CACurrentMediaTime()
-            l.speed = speed
-        }
+    private func setSpeed(_ speed: Float) {
+        let now = record.convertTime(CACurrentMediaTime(), from: nil)
+        record.timeOffset = now
+        record.beginTime = CACurrentMediaTime()
+        record.speed = speed
     }
 
     private func rampPlatter(to target: Float, duration: TimeInterval) {
         rampTimer?.invalidate()
+        if Motion.reduced { setSpeed(0); return }        // « Réduire les animations »
         let start = record.speed
         let began = CACurrentMediaTime()
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] t in
@@ -737,7 +977,7 @@ final class TurntableView: NSView {
         CATransaction.setDisableActions(true)
         armRoot.setAffineTransform(CGAffineTransform(rotationAngle: -angle))
         CATransaction.commit()
-        guard duration > 0 else { return }
+        guard duration > 0, !Motion.reduced else { return }
         let a = CABasicAnimation(keyPath: "transform.rotation.z")
         a.fromValue = from
         a.toValue = -angle
@@ -749,8 +989,16 @@ final class TurntableView: NSView {
     private func setCueLever(up: Bool) {
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.18)
-        cueLever.setAffineTransform(CGAffineTransform(rotationAngle: up ? 0.55 : 0))
+        // Levé : le levier bascule vers l'extérieur et, redressé vers nous, paraît plus court.
+        cueLever.setAffineTransform(up ? CGAffineTransform(rotationAngle: 0.6).scaledBy(x: 1, y: 0.82) : .identity)
         CATransaction.commit()
+    }
+
+    /// Ombre portée du bras : près de lui quand il est posé, loin quand il est levé.
+    private func setArmShadow(lifted: Bool) {
+        armRoot.shadowOffset = lifted ? CGSize(width: 7 * k, height: -10 * k) : CGSize(width: 3 * k, height: -4 * k)
+        armRoot.shadowRadius = (lifted ? 5 : 2.5) * k
+        armRoot.shadowOpacity = lifted ? 0.4 : 0.55
     }
 
     /// Lever le bras : l'ombre s'éloigne, le bras grossit à peine (il se rapproche de nous).
@@ -760,10 +1008,8 @@ final class TurntableView: NSView {
         setCueLever(up: true)
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.25)
-        armRoot.shadowOffset = CGSize(width: 6, height: -9)
-        armRoot.shadowRadius = 6
-        armRoot.shadowOpacity = 0.35
-        armBody.setAffineTransform(CGAffineTransform(scaleX: 1.015, y: 1.015))
+        setArmShadow(lifted: true)
+        armBody.setAffineTransform(CGAffineTransform(scaleX: 1.012, y: 1.012))
         CATransaction.commit()
     }
 
@@ -774,9 +1020,7 @@ final class TurntableView: NSView {
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.9)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: 0.2, 0, 0.1, 1))
-        armRoot.shadowOffset = CGSize(width: 2, height: -3)
-        armRoot.shadowRadius = 3
-        armRoot.shadowOpacity = 0.5
+        setArmShadow(lifted: false)
         armBody.setAffineTransform(.identity)
         CATransaction.commit()
         if playing {
@@ -806,7 +1050,17 @@ final class TurntableView: NSView {
         stopCreep()
         liftArm()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            self.setArm(0, duration: max(0.4, Double(self.armAngle) * 2.2))
+            let travel = max(0.4, Double(self.armAngle) * 2.2)
+            self.setArm(0, duration: travel)
+            // Arrivé sur son support, le bras y repose : son ombre revient sous lui.
+            DispatchQueue.main.asyncAfter(deadline: .now() + travel) {
+                guard self.armAngle == 0 else { return }
+                CATransaction.begin()
+                CATransaction.setAnimationDuration(0.3)
+                self.setArmShadow(lifted: false)
+                self.armBody.setAffineTransform(.identity)
+                CATransaction.commit()
+            }
         }
     }
 
@@ -830,6 +1084,7 @@ final class TurntableView: NSView {
 
     /// Disque légèrement voilé : le bras monte et descend d'un poil à chaque tour.
     private func startWobble() {
+        guard !Motion.reduced else { return }
         let wobble = CAKeyframeAnimation(keyPath: "transform.rotation.z")
         wobble.values = [0, 0.004, 0, -0.004, 0]
         wobble.keyTimes = [0, 0.25, 0.5, 0.75, 1]
@@ -848,15 +1103,23 @@ final class TurntableView: NSView {
     private enum Hit { case disc, arm, start, speed(Int), cue, none }
 
     private func hit(_ p: CGPoint) -> Hit {
-        let k = self.k
-        if hypot(p.x - startCenter.x, p.y - startCenter.y) < 16 * k { return .start }
-        for (i, c) in speedCenters.enumerated() where hypot(p.x - c.x, p.y - c.y) < 11 * k { return .speed(i) }
-        if hypot(p.x - cuePoint.x, p.y - (cuePoint.y + 8 * k)) < 13 * k { return .cue }
-        // Le bras (tube entre le pivot et la pointe) est prioritaire sur le disque.
-        let tip = CGPoint(x: pivot.x - armLength * sin(armAngle), y: pivot.y - armLength * cos(armAngle))
-        if distance(from: p, toSegment: pivot, tip) < 12 * k { return .arm }
-        if hypot(p.x - center.x, p.y - center.y) <= discRadius { return .disc }
+        guard k > 0.05 else { return .none }
+        let q = CGPoint(x: p.x / k, y: p.y / k)                          // en unités de grille
+        if hypot(q.x - Self.startCenter.x, q.y - Self.startCenter.y) < 19 { return .start }
+        for (i, c) in Self.speedCenters.enumerated() where abs(q.x - c.x) <= 12 && abs(q.y - c.y) <= 16 { return .speed(i) }
+        if abs(q.x - Self.cueCenter.x - 4) < 15 && q.y > Self.cueCenter.y - 30 && q.y < Self.cueCenter.y + 10 { return .cue }
+        // Le bras (tube, porte-cellule, contrepoids) est prioritaire sur le disque.
+        let turn = CGAffineTransform(translationX: Self.armPivot.x, y: Self.armPivot.y).rotated(by: -armAngle)
+        let path = ([CGPoint(x: 0, y: 50)] + Self.armPath).map { $0.applying(turn) }
+        for (a, b) in zip(path, path.dropFirst()) where distance(from: q, toSegment: a, b) < 12 { return .arm }
+        if hypot(q.x - Self.platterCenter.x, q.y - Self.platterCenter.y) <= Self.matRadius { return .disc }
         return .none
+    }
+
+    /// Angle du bras qui passerait par le curseur.
+    private func pointerAngle(_ p: CGPoint) -> CGFloat {
+        let pivot = pt(Self.armPivot)
+        return atan2(-(p.x - pivot.x), -(p.y - pivot.y))
     }
 
     private func distance(from p: CGPoint, toSegment a: CGPoint, _ b: CGPoint) -> CGFloat {
@@ -888,7 +1151,9 @@ final class TurntableView: NSView {
         case .cue:
             onPlayPause?()      // lève-bras : lever = pause, baisser = lecture
         case .arm:
-            drag = .arm
+            // On garde l'écart avec l'endroit saisi : le bras ne saute pas sous la main.
+            let grab = pointerAngle(p) - armAngle
+            drag = .arm(grab: abs(grab) < 0.12 ? grab : 0)
             stopCreep()
             liftArm()
             NSCursor.closedHand.set()
@@ -904,7 +1169,8 @@ final class TurntableView: NSView {
             CATransaction.setDisableActions(true)
             record.setAffineTransform(CGAffineTransform(rotationAngle: angle))
             CATransaction.commit()
-            let a = atan2(p.y - center.y, p.x - center.x)
+            let c = pt(Self.platterCenter)
+            let a = atan2(p.y - c.y, p.x - c.x)
             drag = .disc(discAngle: angle, total: 0, last: a)
             NSCursor.closedHand.set()
         case .none:
@@ -916,7 +1182,8 @@ final class TurntableView: NSView {
         let p = convert(event.locationInWindow, from: nil)
         switch drag {
         case .disc(let discAngle, var total, let last):
-            let a = atan2(p.y - center.y, p.x - center.x)
+            let c = pt(Self.platterCenter)
+            let a = atan2(p.y - c.y, p.x - c.x)
             var delta = a - last
             if delta > .pi { delta -= 2 * .pi }
             if delta < -.pi { delta += 2 * .pi }
@@ -926,10 +1193,8 @@ final class TurntableView: NSView {
             record.setAffineTransform(CGAffineTransform(rotationAngle: discAngle + total))
             CATransaction.commit()
             drag = .disc(discAngle: discAngle, total: total, last: a)
-        case .arm:
-            let phi = atan2(-(p.x - pivot.x), -(p.y - pivot.y))
-            let clamped = min(max(phi, 0), endAngle + 0.04)
-            setArm(clamped, duration: 0)
+        case .arm(let grab):
+            setArm(min(max(pointerAngle(p) - grab, 0), Self.endAngle + 0.04), duration: 0)
         case .none:
             break
         }
@@ -944,18 +1209,18 @@ final class TurntableView: NSView {
             if abs(seconds) > 0.2, duration() > 0 {
                 onSeek?(min(max(currentPosition() + seconds, 0), duration()))
             }
-            let pulleySpeed = pulley.speed
             installSpin(keepAngle: true)
             setSpeed(0)
-            setSpeed(pulleySpeed, includeDisc: false)
             if playing { rampPlatter(to: 1, duration: 0.45) }
         case .arm:
-            if armAngle < leadInAngle - 0.03 {
+            if armAngle < Self.leadInAngle - 0.03 {
                 // Bras reposé sur son support : pause.
                 setArm(0, duration: 0.3)
+                setArmShadow(lifted: false)
+                armBody.setAffineTransform(.identity)
                 if playing { onPlayPause?() }
             } else {
-                let p = Double((armAngle - leadInAngle) / (endAngle - leadInAngle))
+                let p = Double((armAngle - Self.leadInAngle) / (Self.endAngle - Self.leadInAngle))
                 let target = min(max(p, 0), 1)
                 if duration() > 0 { onSeek?(target * duration()) }
                 if playing {
@@ -972,7 +1237,8 @@ final class TurntableView: NSView {
 
     override func scrollWheel(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        guard hypot(p.x - center.x, p.y - center.y) <= discRadius, duration() > 0 else { return }
+        let c = pt(Self.platterCenter)
+        guard hypot(p.x - c.x, p.y - c.y) <= Self.matRadius * k, duration() > 0 else { return }
         scrollAccumulator += event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.08 : 1)
         scrollWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -997,26 +1263,47 @@ final class TurntableView: NSView {
     }
 }
 
-/// Plateau en aluminium (repères stroboscopiques sur la tranche) + disque : l'image qui tourne.
+/// Dessus du plateau, couvre-plateau et disque : l'image qui tourne.
+/// Aucune lumière dirigée ici (elle tournerait avec) : les reflets sont des calques fixes.
 struct PlatterDisc: View {
     var artwork: NSImage?
+    var hasRecord: Bool
     var platterSize: CGFloat
+    var matSize: CGFloat
     var discSize: CGFloat
+    var metal: Color
+    var mat: Color
 
     var body: some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [Color(white: 0.78), Color(white: 0.55)], startPoint: .top, endPoint: .bottom))
-            Circle().stroke(Color.white.opacity(0.5), lineWidth: 0.8)
-            // Points stroboscopiques sur la tranche du plateau.
-            ForEach(0..<120, id: \.self) { i in
-                Circle()
-                    .fill(Color(white: 0.12))
-                    .frame(width: (platterSize - discSize) * 0.24, height: (platterSize - discSize) * 0.24)
-                    .offset(y: -(platterSize + discSize) / 4)
-                    .rotationEffect(.degrees(Double(i) * 3))
+            Circle().fill(metal)
+            Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.8).frame(width: matSize + 1.6, height: matSize + 1.6)
+            // Couvre-plateau : grain du feutre ou du liège, et deux nervures tournées.
+            Canvas { ctx, size in
+                let r = size.width / 2
+                func ring(_ radius: CGFloat) -> Path {
+                    Path(ellipseIn: CGRect(x: r - radius, y: r - radius, width: radius * 2, height: radius * 2))
+                }
+                ctx.fill(ring(r), with: .color(mat))
+                var random = SeededRandom(seed: 5)
+                for _ in 0..<Int(r * r * 0.4) {
+                    let a = random.next() * 2 * .pi, d = r * 0.995 * random.next().squareRoot()
+                    let light = random.next() < 0.5
+                    ctx.fill(Path(CGRect(x: r + cos(a) * d, y: r + sin(a) * d, width: 1, height: 1)),
+                             with: .color((light ? Color.white : .black).opacity(0.06 + 0.2 * random.next())))
+                }
+                ctx.stroke(ring(r - 1), with: .color(.black.opacity(0.3)), lineWidth: 1)
+                for f in [0.62, 0.36] { ctx.stroke(ring(r * f), with: .color(.black.opacity(0.28)), lineWidth: 1.4) }
             }
-            Circle().fill(Color.black.opacity(0.5)).frame(width: discSize + 3, height: discSize + 3)
-            VinylDisc(artwork: artwork, size: discSize)
+            .frame(width: matSize, height: matSize)
+            if hasRecord {
+                Circle().fill(Color.black.opacity(0.55)).frame(width: discSize + 2.6, height: discSize + 2.6)
+                VinylDisc(artwork: artwork, size: discSize)
+            } else {
+                // Sans morceau, pas de disque : on voit tout le couvre-plateau et sa marque.
+                Text("PLATINE").font(.custom("AvenirNext-DemiBold", size: matSize * 0.042)).tracking(matSize * 0.018)
+                    .foregroundStyle(Color.white.opacity(0.42)).offset(y: -matSize * 0.13)
+            }
         }
         .frame(width: platterSize, height: platterSize)
     }
@@ -1050,12 +1337,14 @@ extension TurntableView {
 
     var demoPoints: DemoPoints? {
         guard let window else { return nil }
-        func screen(_ p: CGPoint) -> CGPoint { window.convertPoint(toScreen: convert(p, to: nil)) }
-        let tip = CGPoint(x: pivot.x - armLength * sin(armAngle), y: pivot.y - armLength * cos(armAngle))
-        let mid = (leadInAngle * 0.55 + endAngle * 0.45)
-        let drop = CGPoint(x: pivot.x - armLength * sin(mid), y: pivot.y - armLength * cos(mid))
-        return DemoPoints(center: screen(center), discRadius: discRadius, armTip: screen(tip), leadIn: screen(drop),
-                          label: screen(CGPoint(x: center.x, y: center.y)))
+        let k = min(bounds.width / Self.grid.width, bounds.height / Self.grid.height)
+        func screen(_ p: CGPoint) -> CGPoint {
+            window.convertPoint(toScreen: convert(CGPoint(x: p.x * k, y: p.y * k), to: nil))
+        }
+        let mid = (Self.leadInAngle * 0.55 + Self.endAngle * 0.45)
+        return DemoPoints(center: screen(Self.platterCenter), discRadius: Self.recordRadius * k,
+                          armTip: screen(Self.stylus(angle: armAngle)), leadIn: screen(Self.stylus(angle: mid)),
+                          label: screen(Self.platterCenter))
     }
 }
 #endif

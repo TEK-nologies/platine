@@ -30,7 +30,7 @@ enum LyricsStyle: String, CaseIterable, Identifiable {
 }
 
 enum DesktopStyle: String, CaseIterable, Identifiable {
-    case off, turntable, cassette, cd, sleeve, aura, scene
+    case off, turntable, cassette, reel, cd, portableCD, minidisc, wheel, stick, radio, jukebox, sleeve, aura, scene
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -38,6 +38,13 @@ enum DesktopStyle: String, CaseIterable, Identifiable {
         case .turntable: return "Platine vinyle"
         case .cassette: return "Lecteur cassette"
         case .cd: return "Lecteur CD"
+        case .reel: return "Magnétophone à bandes"
+        case .portableCD: return "Baladeur CD"
+        case .minidisc: return "MiniDisc"
+        case .wheel: return "Baladeur à molette"
+        case .stick: return "Clé MP3"
+        case .radio: return "Poste de radio"
+        case .jukebox: return "Juke-box"
         case .sleeve: return "Pochette"
         case .aura: return "Aura"
         case .scene: return "Fond animé"

@@ -301,20 +301,30 @@ private struct LyricsSettings: View {
 private struct DesktopSettings: View {
     @ObservedObject var prefs = Prefs.shared
 
+    /// Le mode d'emploi de l'appareil choisi.
+    private var help: String {
+        switch prefs.desktopStyle {
+        case .turntable:
+            return "Faites tourner le disque pour avancer ou reculer, posez le bras sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause."
+        case .wheel: return "Tournez la molette (glisser en cercle, ou molette de la souris) pour avancer dans le morceau."
+        case .radio: return "L'aiguille du cadran suit le morceau : faites-la glisser pour avancer ou reculer."
+        case .aura, .scene: return "Ce fond remplit l'écran derrière vos fenêtres."
+        case .off: return "Aucun appareil sur le bureau."
+        default: return "L'appareil se manipule à la souris : cliquez sur ses boutons."
+        }
+    }
+
     var body: some View {
         Form {
             Section {
-                Picker("Sur le bureau", selection: $prefs.desktopStyle) {
-                    ForEach(DesktopStyle.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.inline)
-                if [.turntable, .cassette, .cd].contains(prefs.desktopStyle) {
+                DeviceGallery(selection: $prefs.desktopStyle, finish: prefs.deviceFinish)
+                if prefs.desktopStyle.hasFinish {
                     Picker("Finition", selection: $prefs.deviceFinish) {
                         ForEach(DeviceFinish.allCases) { Text($0.label).tag($0) }
                     }
                 }
             } footer: {
-                Text("La platine se manipule à la souris : faites tourner le disque pour avancer ou reculer, posez le bras où vous voulez sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause, molette sur le disque pour avancer/reculer. « Fond animé » et « Aura » remplissent l'écran derrière vos fenêtres.")
+                Text(help)
             }
             Section {
                 Button("Ouvrir les réglages de concentration") {
@@ -333,8 +343,10 @@ private struct DesktopSettings: View {
                     ForEach(DesktopPosition.allCases) { Text($0.label).tag($0) }
                 }
                 SliderRow(title: "Taille", value: $prefs.desktopScale, range: 0.5...1.6) { "\(Int($0 * 100)) %" }
-                SliderRow(title: "Vitesse du disque", value: $prefs.desktopSpinRPM, range: 10...78, step: 0.1) {
-                    String(format: "%.1f tr/min", $0)
+                if prefs.desktopStyle == .turntable || prefs.desktopStyle == .sleeve {
+                    SliderRow(title: "Vitesse du disque", value: $prefs.desktopSpinRPM, range: 10...78, step: 0.1) {
+                        String(format: "%.1f tr/min", $0)
+                    }
                 }
                 Toggle("Cacher quand la musique est en pause", isOn: $prefs.desktopHideWhenPaused)
             }

@@ -105,7 +105,7 @@ struct LyricsStageView: View {
     var body: some View {
         ZStack {
             StageBackground(artwork: music.artwork, palette: music.palette, playing: music.isPlaying,
-                            starry: prefs.stageStyle == .constellations)
+                            starry: prefs.stageStyle == .constellations, offscreen: preview)
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !music.isPlaying && !preview)) { _ in
                 let pos = store.position
                 let index = store.index(at: pos)
@@ -226,13 +226,21 @@ private struct StageBackground: View {
     let palette: [NSColor]
     let playing: Bool
     let starry: Bool
+    var offscreen = false
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 Color.black
-                if starry { DeepSkyView(animated: playing) }
-                if let artwork {
+                if starry {
+                    DeepSkyView(animated: playing, synchronous: offscreen)
+                    // Une touche de la couleur de la pochette, fixe : rien à flouter à chaque image.
+                    if let tint = palette.first {
+                        RadialGradient(colors: [Color(nsColor: tint).opacity(0.16), .clear], center: .center,
+                                       startRadius: 0, endRadius: geo.size.width * 0.55)
+                            .blendMode(.screen)
+                    }
+                } else if let artwork {
                     TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !playing || Motion.reduced)) { ctx in
                         let t = ctx.date.timeIntervalSinceReferenceDate
                         ZStack {
@@ -250,11 +258,10 @@ private struct StageBackground: View {
                         .saturation(1.4)
                         .frame(width: geo.size.width, height: geo.size.height)
                     }
-                    .blendMode(starry ? .screen : .normal)
-                    .opacity(starry ? 0.16 : 0.85)
+                    .opacity(0.85)
                 }
-                // Assombrir pour la lisibilité, plus fort en mode ciel.
-                Color.black.opacity(starry ? 0.08 : 0.35)
+                // Assombrir pour la lisibilité (le ciel est déjà sombre).
+                Color.black.opacity(starry ? 0 : 0.35)
             }
             .clipped()
         }
@@ -370,88 +377,102 @@ private struct StageKaraoke: View {
 
 // MARK: - Constellations : tout le morceau devient une carte du ciel
 
-/// Chaque ligne est une constellation ; ses étoiles (les mots) s'allument quand ils sont chantés
-/// et restent allumées. La caméra glisse en continu d'une constellation à la suivante.
-private struct StageSky: View {
+/// Chaque vers est une constellation. Celle qu'on chante occupe le centre ; la suivante attend en bas ;
+/// les précédentes partent au bord du ciel, où elles restent, pâles, en dérivant lentement.
+struct StageSky: View {
     let lines: [LyricLine]
     let index: Int?
     let pos: Double
     let accent: Color
 
-    private struct Star { let point: CGPoint; let word: LyricWord }
+    /// Place d'une figure à l'écran : centre et grossissement.
+    private struct Place {
+        var center: CGPoint
+        var scale: CGFloat
 
-    /// Position (dans le « ciel ») de chaque mot. Stable pour une ligne donnée.
-    /// Les mots sont posés de gauche à droite selon leur longueur (les étiquettes ne se chevauchent pas),
-    /// sur une ou plusieurs rangées si la ligne est longue, avec un peu de hasard en hauteur.
-    private static func stars(for line: LyricLine, column: Int, spacing: CGFloat, height: CGFloat) -> [Star] {
-        var r = SeededRandom(seed: UInt64(line.id &* 2654435761 &+ 99))
-        let widths = line.words.map { CGFloat($0.text.count) * 16 + 28 }
-        let maxRow = spacing * 0.86
-        var rows: [[Int]] = [[]]
-        var used: CGFloat = 0
-        for (i, w) in widths.enumerated() {
-            if used + w > maxRow, !rows[rows.count - 1].isEmpty { rows.append([]); used = 0 }
-            rows[rows.count - 1].append(i)
-            used += w
+        func mixed(with other: Place, _ t: CGFloat) -> Place {
+            Place(center: CGPoint(x: center.x + (other.center.x - center.x) * t,
+                                  y: center.y + (other.center.y - center.y) * t),
+                  scale: scale + (other.scale - scale) * t)
         }
-        let cx = CGFloat(column) * spacing
-        let rowGap = height * 0.16
-        let top = height * (0.5 + 0.08 * (r.next() - 0.5)) - rowGap * CGFloat(rows.count - 1) / 2
-        var out: [Star] = []
-        for (ri, row) in rows.enumerated() {
-            let rowWidth = row.reduce(0) { $0 + widths[$1] }
-            var x = cx - rowWidth / 2
-            for i in row {
-                let y = top + CGFloat(ri) * rowGap + CGFloat(r.next() - 0.5) * height * 0.09
-                out.append(Star(point: CGPoint(x: x + widths[i] / 2, y: y), word: line.words[i]))
-                x += widths[i]
-            }
-        }
-        return out
     }
+
+    /// Emplacements des vers passés, tout autour de la zone de lecture.
+    private static let slots: [CGPoint] = [CGPoint(x: 0.13, y: 0.16), CGPoint(x: 0.87, y: 0.81),
+                                           CGPoint(x: 0.63, y: 0.12), CGPoint(x: 0.12, y: 0.80),
+                                           CGPoint(x: 0.87, y: 0.17), CGPoint(x: 0.38, y: 0.11)]
 
     var body: some View {
         Canvas { ctx, size in
-            let spacing = size.width * 0.8
-            let i = index ?? 0
-            // Caméra : glisse de la ligne i vers la suivante au fil de la ligne.
-            var cam = CGFloat(i) * spacing
-            if lines.indices.contains(i), !Motion.reduced {
-                let l = lines[i]
-                let p = l.end > l.time ? min(1, max(0, (pos - l.time) / (l.end - l.time))) : 0
-                let ease = p < 0.75 ? 0 : (p - 0.75) / 0.25
-                cam += CGFloat(ease * ease * (3 - 2 * ease)) * spacing
-            }
-            let dx = size.width / 2 - cam
-            let pulse = CGFloat(AudioLevelMonitor.shared.sample().beat)
+            let sung = lines.filter { !$0.words.isEmpty }
+            guard !sung.isEmpty else { return }
+            let font = max(18, min(52, min(size.width * 0.023, size.height * 0.037)))
+            let area = CGSize(width: size.width * 0.76, height: size.height * 0.46)
+            let main = CGPoint(x: size.width * 0.5, y: size.height * 0.48)
+            let below = CGPoint(x: size.width * 0.5, y: size.height * 0.805)
+            let pulse = Motion.reduced ? 0 : CGFloat(AudioLevelMonitor.shared.sample().beat)
 
-            for j in max(0, i - 2)...min(lines.count - 1, i + 2) where !lines.isEmpty {
-                let line = lines[j]
-                let stars = Self.stars(for: line, column: j, spacing: spacing, height: size.height)
-                    .map { Star(point: CGPoint(x: $0.point.x + dx, y: $0.point.y), word: $0.word) }
-                let focus = j == i
-                let strength = focus ? 1.0 : 0.5
-                // Le trait part de l'étoile précédente et rejoint la suivante au moment où le mot commence.
-                for (a, b) in zip(stars, stars.dropFirst()) where pos >= b.word.start - 0.25 {
-                    let drawn = CGFloat((pos - b.word.start + 0.25) / 0.25)
-                    StarArt.link(ctx, from: a.point, to: b.point, drawn: drawn, accent: accent, strength: strength)
+            // Dernier vers commencé. Pendant un intermède, sa constellation terminée reste au centre.
+            let line = index.flatMap { lines.indices.contains($0) ? lines[$0] : nil }
+            let last = line.flatMap { l in sung.lastIndex { $0.id <= l.id } } ?? -1
+            var t: CGFloat = 1
+            if last >= 0, !Motion.reduced { t = min(1, max(0, CGFloat((pos - sung[last].time) / 0.9))) }
+            t = t * t * (3 - 2 * t)
+
+            func draw(_ k: Int, at place: (ConstellationFigure) -> Place, strength: Double, words: Double) {
+                let l = sung[k]
+                let figure = ConstellationLayout.figure(for: l, fontSize: font, area: area)
+                let box = figure.bounds
+                let p = place(figure)
+                var c = ctx
+                c.translateBy(x: p.center.x, y: p.center.y)
+                c.scaleBy(x: p.scale, y: p.scale)
+                c.translateBy(x: -box.midX, y: -box.midY)
+                ConstellationPainter.draw(c, figure: figure, line: l, position: k <= last ? max(pos, l.time) : l.time - 1,
+                                          fontSize: font, accent: accent, strength: strength, words: words,
+                                          pulse: pulse)
+            }
+            func middle(_ f: ConstellationFigure) -> Place { Place(center: main, scale: 1) }
+            func waiting(_ f: ConstellationFigure) -> Place {
+                let box = f.bounds
+                return Place(center: below, scale: min(0.66, size.width * 0.56 / max(1, box.width),
+                                                       size.height * 0.175 / max(1, box.height)))
+            }
+            func slot(_ k: Int) -> (ConstellationFigure) -> Place {
+                { f in
+                    let box = f.bounds
+                    let s = Self.slots[k % Self.slots.count]
+                    let drift = Motion.reduced ? .zero
+                        : CGPoint(x: sin(pos / 13 + Double(k) * 1.7) * 14, y: cos(pos / 17 + Double(k) * 2.3) * 9)
+                    return Place(center: CGPoint(x: size.width * s.x + drift.x, y: size.height * s.y + drift.y),
+                                 scale: min(0.34, size.width * 0.17 / max(1, box.width),
+                                            size.height * 0.13 / max(1, box.height)))
                 }
-                for s in stars {
-                    let lit = pos >= s.word.start
-                    let glow = lit ? min(1, (pos - s.word.start) / 0.35) : 0
-                    let singing = focus && lit && pos < s.word.end + 0.15
-                    let radius = (focus ? 4.2 : 2.8) + (singing ? pulse * 1.6 : 0)
-                    StarArt.star(ctx, at: s.point, radius: radius, glow: glow, flare: singing ? 1 : 0,
-                                 accent: accent, strength: strength)
-                    if focus || j == i + 1 {
-                        var shadowed = ctx
-                        shadowed.addFilter(.shadow(color: .black.opacity(0.85), radius: 5))
-                        let text = Text(s.word.text)
-                            .font(.system(size: focus ? 30 : 20, weight: .semibold, design: .serif))
-                            .foregroundColor(.white.opacity(focus ? (lit ? 1 : 0.34) : 0.2))
-                        shadowed.draw(text, at: CGPoint(x: s.point.x, y: s.point.y - (focus ? 36 : 24)))
+            }
+
+            // Vers passés, du plus ancien au plus récent.
+            let newestPast = last - 1
+            if newestPast >= 0 {
+                for k in max(0, newestPast - Self.slots.count)...newestPast {
+                    let age = newestPast - k
+                    var strength = 0.62 - 0.065 * Double(age)
+                    // Le plus ancien s'éteint pour céder sa place.
+                    if age == Self.slots.count { strength *= 1 - Double(t) }
+                    if age == 0 {
+                        let from = slot(k)
+                        draw(k, at: { middle($0).mixed(with: from($0), t) },
+                             strength: 1 - (1 - strength) * Double(t), words: max(0, 1 - 2.5 * Double(t)))
+                    } else {
+                        draw(k, at: slot(k), strength: strength, words: 0)
                     }
                 }
+            }
+            if last >= 0 {
+                draw(last, at: { waiting($0).mixed(with: middle($0), t) },
+                     strength: 0.55 + 0.45 * Double(t), words: 0.7 + 0.3 * Double(t))
+            }
+            if last + 1 < sung.count {
+                draw(last + 1, at: waiting, strength: 0.80 * Double(t), words: 0.90 * Double(t))
             }
         }
     }

@@ -128,6 +128,8 @@ extension DesktopStyle: AppEnum {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Appareil" }
     static var caseDisplayRepresentations: [DesktopStyle: DisplayRepresentation] {
         [.off: "Rien sur le bureau", .turntable: "Platine vinyle", .cassette: "Cassette", .cd: "Lecteur CD",
+         .reel: "Magnétophone à bandes", .portableCD: "Baladeur CD", .minidisc: "MiniDisc", .wheel: "Baladeur à molette",
+         .stick: "Clé MP3", .radio: "Poste de radio", .jukebox: "Juke-box",
          .sleeve: "Pochette", .aura: "Aura", .scene: "Fond animé"]
     }
 }
