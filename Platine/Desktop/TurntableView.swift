@@ -36,6 +36,9 @@ final class TurntableView: NSView {
     private let armRoot = CALayer()                // pivot du bras (rotation = position)
     private let armWobble = CALayer()              // ondulation du disque voilé
     private let armBody = CALayer()                // contrepoids + tube + porte-cellule
+    private let pulley = CALayer()                 // poulie du moteur, vue à travers le socle
+    static let motorCenter = CGPoint(x: 352, y: 96)
+    private lazy var pulleySpinner = TapeSpinner(pulley)
     private let startButton = CALayer()
     private let speedButtons = [CALayer(), CALayer()]
 
@@ -161,6 +164,8 @@ final class TurntableView: NSView {
         body.shadowColor = NSColor.black.cgColor
         body.shadowOpacity = 0.5
         root.addSublayer(body)
+        pulley.opacity = 0.85
+        root.addSublayer(pulley)
         root.addSublayer(record)
 
         // Reflets de la lampe : deux éventails opposés, comme sur un vrai vinyle photographié.
@@ -261,6 +266,7 @@ final class TurntableView: NSView {
         }
         if playing != self.playing {
             self.playing = playing
+            pulleySpinner.set(period: 0.9, running: playing)
             drawButtons()
             if playing {
                 rampPlatter(to: 1, duration: 1.1)          // courroie : le plateau lourd prend sa vitesse
@@ -325,6 +331,9 @@ final class TurntableView: NSView {
         rimMask.path = ring
 
         spindle.frame = box(CGPoint(x: c.x + 4, y: c.y - 4), 24, 24)
+        pulley.bounds = CGRect(x: 0, y: 0, width: 28 * k, height: 28 * k)
+        pulley.position = pt(Self.motorCenter)
+        pulley.contents = Plates.image("pulley")
 
         cueLever.bounds = CGRect(x: 0, y: 0, width: 14 * k, height: 32 * k)
         cueLever.anchorPoint = CGPoint(x: 0.5, y: 28.0 / 32)
@@ -433,8 +442,9 @@ final class TurntableView: NSView {
 
     private static func drawBody(_ ctx: CGContext, px: CGFloat, finish: DeviceFinish) {
         let p = Palette.of(finish)
-        let ink = finish.isLight ? gray(0.14, 0.85) : gray(0.94, 0.78)
-        let engraved = finish.isLight ? gray(1, 0.5) : gray(0, 0.6)
+        // Acrylique transparent : encre claire ombrée, lisible sur tout fond ; sombre sur le givré blanc.
+        let ink = finish == .ivory ? gray(0.14, 0.85) : gray(0.98, 0.95)
+        let engraved = finish == .ivory ? gray(1, 0.6) : gray(0, 0.7)
         func label(_ s: String, _ c: CGPoint, _ size: CGFloat = 6, kern: CGFloat = 0.7) {
             Materials.text(s, in: ctx, center: CGPoint(x: c.x, y: c.y - 0.6), size: size, weight: .semibold,
                            color: engraved, font: "AvenirNext-DemiBold", kern: kern)
@@ -444,36 +454,11 @@ final class TurntableView: NSView {
 
         drawDustCover(ctx)
 
-        // Pieds réglables : bague métal et semelle de caoutchouc, visibles sous la façade.
-        for x in [CGFloat(52), 408] {
-            let ring = CGRect(x: x - 23, y: 6, width: 46, height: 12)
-            clipped(ctx, Materials.roundedRect(ring, 3)) {
-                let g = cylinder(p.platter)
-                Materials.linear(ctx, g.0, g.1, from: CGPoint(x: ring.minX, y: 0), to: CGPoint(x: ring.maxX, y: 0))
-            }
-            ctx.setFillColor(gray(0.07))
-            ctx.addPath(Materials.roundedRect(CGRect(x: x - 20, y: 2, width: 40, height: 5), 2))
-            ctx.fillPath()
+        // Socle en acrylique transparent (calculé avec Blender) : moteur et courroie dessous.
+        if let plate = Plates.image("turntable-\(finish.rawValue)") {
+            ctx.draw(plate, in: CGRect(origin: .zero, size: grid))
         }
 
-        // Socle : façade (l'épaisseur) puis dessus, avec un chanfrein.
-        let outer = CGRect(x: 8, y: 12, width: 444, height: 320)
-        let top = CGRect(x: 8, y: 30, width: 444, height: 302)
-        clipped(ctx, Materials.roundedRect(outer, 15)) {
-            Materials.fill(ctx, outer, finish: finish, seed: 11)
-            ctx.setFillColor(gray(0, finish.isLight ? 0.2 : 0.42))
-            ctx.fill(outer)
-            // La façade tourne : ses extrémités fuient la lumière.
-            Materials.linear(ctx, [gray(1, 0.12), gray(0, 0), gray(0, 0), gray(0, 0.38)], [0, 0.12, 0.86, 1],
-                             from: CGPoint(x: 8, y: 0), to: CGPoint(x: 452, y: 0))
-        }
-        clipped(ctx, Materials.roundedRect(top, 15)) {
-            Materials.fill(ctx, top, finish: finish)
-            Materials.linear(ctx, [gray(1, 0.05), gray(0, 0), gray(0, 0.18)], [0, 0.4, 1],
-                             from: CGPoint(x: 8, y: 332), to: CGPoint(x: 452, y: 30))
-        }
-        stroke(ctx, Materials.roundedRect(top.insetBy(dx: 0.9, dy: 0.9), 14.2), gray(1, finish.isLight ? 0.75 : 0.22), 1.4)
-        stroke(ctx, Materials.roundedRect(outer.insetBy(dx: 0.4, dy: 0.4), 15), gray(0, 0.55), 0.8)
         label("PLATINE", CGPoint(x: 230, y: 21), 9, kern: 5)
         label("COURROIE  33⅓ · 45", CGPoint(x: 340, y: 21), 5.5)
 

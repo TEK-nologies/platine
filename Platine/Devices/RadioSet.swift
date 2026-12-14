@@ -132,202 +132,24 @@ final class RadioSetView: DeckView {
     }
 
     override func drawBody(_ ctx: CGContext) {
-        drawAntenna(ctx)
-        drawHandle(ctx)
-        drawFeet(ctx)
-        drawCabinet(ctx)
-        drawGrille(ctx)
-        drawEyePanel(ctx)
+        // Coffret de bakélite, tissu tissé, chromes, poignée et antenne : calculés avec Blender.
+        if let plate = Plates.image("radio-\(state.finish.rawValue)") {
+            ctx.draw(plate, in: CGRect(origin: .zero, size: Self.design))
+        }
         drawDialFrame(ctx)
-        drawKeyBed(ctx)
-        for c in [Layout.volume, Layout.tuning] { drawKnobSeat(ctx, c) }
         label(ctx, "VOLUME", at: CGPoint(x: Layout.volume.x, y: 33))
         label(ctx, "RECHERCHE", at: CGPoint(x: Layout.tuning.x, y: 33))
     }
 
     private var engraving: CGColor {
-        state.finish.isLight ? Materials.gray(0.08) : Materials.rgb(0.93, 0.84, 0.62, 0.9)
+        state.finish == .ivory ? Materials.gray(0.08) : Materials.rgb(0.99, 0.93, 0.78)
     }
 
     private func label(_ ctx: CGContext, _ s: String, at p: CGPoint) {
         Materials.text(s, in: ctx, center: p, size: 7.5, weight: .semibold, color: engraving, font: "Futura-Medium", kern: 1.6)
     }
 
-    private func drawAntenna(_ ctx: CGContext) {
-        let base = CGPoint(x: 446, y: 316), tip = CGPoint(x: 492, y: 374)
-        ctx.saveGState()
-        ctx.setLineCap(.round)
-        // Trois brins emboîtés, de plus en plus fins.
-        for (i, width) in [5.0, 3.6, 2.4].enumerated() {
-            let a = CGFloat(i) / 3, b = CGFloat(i + 1) / 3
-            let p = CGPoint(x: base.x + (tip.x - base.x) * a, y: base.y + (tip.y - base.y) * a)
-            let q = CGPoint(x: base.x + (tip.x - base.x) * b, y: base.y + (tip.y - base.y) * b)
-            ctx.setStrokeColor(Materials.gray(0.34))
-            ctx.setLineWidth(CGFloat(width))
-            ctx.strokeLineSegments(between: [p, q])
-            ctx.setStrokeColor(Materials.gray(0.92))
-            ctx.setLineWidth(CGFloat(width) * 0.34)
-            ctx.strokeLineSegments(between: [CGPoint(x: p.x - 0.8, y: p.y + 0.6), CGPoint(x: q.x - 0.8, y: q.y + 0.6)])
-            ctx.setStrokeColor(Materials.gray(0.7))
-            ctx.setLineWidth(CGFloat(width) + 1.4)
-            ctx.strokeLineSegments(between: [q, CGPoint(x: q.x - 1.6, y: q.y - 2)])
-        }
-        ctx.setFillColor(Materials.gray(0.78))
-        ctx.fillEllipse(in: CGRect(x: tip.x - 3.5, y: tip.y - 3.5, width: 7, height: 7))
-        ctx.restoreGState()
-        metalDisc(ctx, at: CGPoint(x: base.x, y: base.y + 1), radius: 7)
-    }
-
-    private func drawHandle(_ ctx: CGContext) {
-        let leather: CGColor, stitch: CGColor
-        switch state.finish {
-        case .walnut: (leather, stitch) = (Materials.rgb(0.33, 0.17, 0.08), Materials.rgb(0.88, 0.70, 0.46))
-        case .satin: (leather, stitch) = (Materials.gray(0.09), Materials.gray(0.62))
-        case .aluminium: (leather, stitch) = (Materials.gray(0.16), Materials.gray(0.75))
-        case .ivory: (leather, stitch) = (Materials.rgb(0.55, 0.30, 0.16), Materials.rgb(0.97, 0.90, 0.76))
-        }
-        let strap = CGMutablePath()
-        strap.move(to: CGPoint(x: 160, y: 322))
-        strap.addCurve(to: CGPoint(x: 340, y: 322), control1: CGPoint(x: 178, y: 366), control2: CGPoint(x: 322, y: 366))
-        ctx.saveGState()
-        ctx.setLineCap(.butt)
-        ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 5, color: Materials.gray(0, 0.4))
-        ctx.addPath(strap)
-        ctx.setStrokeColor(leather)
-        ctx.setLineWidth(15)
-        ctx.strokePath()
-        ctx.restoreGState()
-        ctx.saveGState()
-        ctx.translateBy(x: 0, y: 3.5)
-        ctx.addPath(strap)
-        ctx.setStrokeColor(Materials.gray(1, 0.16))
-        ctx.setLineWidth(4)
-        ctx.strokePath()
-        ctx.restoreGState()
-        ctx.setLineDash(phase: 0, lengths: [4, 3])
-        ctx.setLineWidth(0.8)
-        ctx.setStrokeColor(stitch)
-        for dy: CGFloat in [-4.6, 4.6] {
-            ctx.saveGState()
-            ctx.translateBy(x: 0, y: dy)
-            ctx.addPath(strap)
-            ctx.strokePath()
-            ctx.restoreGState()
-        }
-        ctx.setLineDash(phase: 0, lengths: [])
-        // Chapes métalliques rivetées.
-        for x: CGFloat in [160, 340] {
-            let clasp = CGRect(x: x - 13, y: 315, width: 26, height: 14)
-            metalBar(ctx, clasp, radius: 4)
-            Materials.screw(ctx, at: CGPoint(x: x, y: 323.5), radius: 2.6, angle: x > 200 ? 0.7 : 2.1)
-        }
-    }
-
-    private func drawFeet(_ ctx: CGContext) {
-        for x: CGFloat in [52, 408] {
-            let foot = CGMutablePath()
-            foot.move(to: CGPoint(x: x, y: 28))
-            foot.addLine(to: CGPoint(x: x + 40, y: 28))
-            foot.addLine(to: CGPoint(x: x + 34, y: 11))
-            foot.addLine(to: CGPoint(x: x + 6, y: 11))
-            foot.closeSubpath()
-            ctx.saveGState()
-            ctx.setShadow(offset: CGSize(width: 0, height: -3), blur: 4, color: Materials.gray(0, 0.5))
-            ctx.addPath(foot)
-            ctx.setFillColor(Materials.gray(0.08))
-            ctx.fillPath()
-            ctx.restoreGState()
-            ctx.setFillColor(Materials.gray(1, 0.16))
-            ctx.fill(CGRect(x: x + 7, y: 14, width: 26, height: 1.2))
-        }
-    }
-
-    private func drawCabinet(_ ctx: CGContext) {
-        let r = Layout.cabinet
-        let shape = cabinetPath(r, top: 46, bottom: 16)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -5), blur: 9, color: Materials.gray(0, 0.45))
-        ctx.addPath(shape)
-        ctx.setFillColor(Materials.gray(0.1))
-        ctx.fillPath()
-        ctx.restoreGState()
-        ctx.saveGState()
-        ctx.addPath(shape)
-        ctx.clip()
-        Materials.fill(ctx, r, finish: state.finish, seed: 31)
-        // Épaisseur : dessus éclairé, flancs et dessous qui fuient dans l'ombre.
-        Materials.linear(ctx, [Materials.gray(1, state.finish == .satin ? 0.22 : 0.30), Materials.gray(1, 0)], [0, 1],
-                         from: CGPoint(x: r.midX, y: r.maxY), to: CGPoint(x: r.midX, y: r.maxY - 22))
-        Materials.linear(ctx, [Materials.gray(0, 0.45), Materials.gray(0, 0)], [0, 1],
-                         from: CGPoint(x: r.midX, y: r.minY), to: CGPoint(x: r.midX, y: r.minY + 20))
-        for (from, to) in [(r.minX, r.minX + 18), (r.maxX, r.maxX - 22)] {
-            ctx.saveGState()
-            ctx.clip(to: CGRect(x: min(from, to), y: r.minY, width: abs(to - from), height: r.height))
-            Materials.linear(ctx, [Materials.gray(0, from > 100 ? 0.42 : 0.22), Materials.gray(0, 0)], [0, 1],
-                             from: CGPoint(x: from, y: r.midY), to: CGPoint(x: to, y: r.midY))
-            ctx.restoreGState()
-        }
-        if state.finish == .satin {     // bakélite : un reflet net en travers du dessus
-            ctx.addPath(cabinetPath(r.insetBy(dx: 9, dy: 9), top: 38, bottom: 9))
-            ctx.setStrokeColor(Materials.gray(1, 0.13))
-            ctx.setLineWidth(2)
-            ctx.strokePath()
-        }
-        ctx.restoreGState()
-        ctx.addPath(cabinetPath(r.insetBy(dx: 0.8, dy: 0.8), top: 45, bottom: 15))
-        ctx.setStrokeColor(Materials.gray(1, state.finish.isLight ? 0.6 : 0.2))
-        ctx.setLineWidth(1.4)
-        ctx.strokePath()
-    }
-
     private var grilleShape: CGPath { cabinetPath(Layout.grille, top: 26, bottom: 8) }
-
-    private func drawGrille(_ ctx: CGContext) {
-        let r = Layout.grille
-        recess(ctx, cabinetPath(r.insetBy(dx: -5, dy: -5), top: 31, bottom: 12))
-        ctx.saveGState()
-        ctx.addPath(grilleShape)
-        ctx.clip()
-        if state.finish == .aluminium {
-            // Tôle perforée : trous en quinconce, lèvre éclairée en bas de chaque trou.
-            Materials.linear(ctx, [Materials.gray(0.78), Materials.gray(0.55)], [0, 1],
-                             from: CGPoint(x: r.minX, y: r.maxY), to: CGPoint(x: r.maxX, y: r.minY))
-            var row = 0
-            var y = r.minY + 4
-            while y < r.maxY {
-                var x = r.minX + 4 + (row % 2 == 0 ? 0 : 3.5)
-                while x < r.maxX {
-                    ctx.setFillColor(Materials.gray(0.95, 0.8))
-                    ctx.fillEllipse(in: CGRect(x: x - 2.1, y: y - 2.9, width: 4.2, height: 4.2))
-                    ctx.setFillColor(Materials.gray(0.07))
-                    ctx.fillEllipse(in: CGRect(x: x - 2.1, y: y - 2.1, width: 4.2, height: 4.2))
-                    x += 7
-                }
-                y += 6.1
-                row += 1
-            }
-        } else {
-            drawCloth(ctx, r)
-        }
-        // Le haut-parleur se devine derrière.
-        let c = CGPoint(x: r.midX, y: r.midY)
-        Materials.radial(ctx, [Materials.gray(0, 0.30), Materials.gray(0, 0.20), Materials.gray(0, 0)], [0, 0.55, 1],
-                         center: c, radius: 82)
-        Materials.linear(ctx, [Materials.gray(0, 0.55), Materials.gray(0, 0)], [0, 1],
-                         from: CGPoint(x: r.midX, y: r.maxY), to: CGPoint(x: r.midX, y: r.maxY - 20))
-        ctx.restoreGState()
-        // Baguettes chromées (laiton sur noyer) en travers de la toile.
-        if state.finish != .aluminium {
-            for y in [r.minY + 30, r.minY + 52, r.minY + 74] {
-                metalBar(ctx, CGRect(x: r.minX, y: y - 2, width: r.width, height: 4), radius: 2)
-            }
-        }
-        // Plaque de marque.
-        let badge = CGRect(x: r.midX - 48, y: r.minY + 7, width: 96, height: 19)
-        metalBar(ctx, badge, radius: 9.5)
-        Materials.text("PLATINE", in: ctx, center: CGPoint(x: badge.midX, y: badge.midY), size: 10,
-                       color: Materials.gray(0.1, 0.92), font: "Futura-Medium", kern: 3.2)
-    }
 
     private func drawCloth(_ ctx: CGContext, _ r: CGRect) {
         let base: CGColor, warp: CGColor, weft: CGColor
@@ -355,34 +177,8 @@ final class RadioSetView: DeckView {
         }
     }
 
-    private func drawEyePanel(_ ctx: CGContext) {
-        let r = Layout.eyePanel
-        let plate = cabinetPath(r, top: 22, bottom: 8)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 3, color: Materials.gray(0, 0.45))
-        ctx.addPath(plate)
-        ctx.setFillColor(Materials.gray(0.1))
-        ctx.fillPath()
-        ctx.restoreGState()
-        ctx.saveGState()
-        ctx.addPath(plate)
-        ctx.clip()
-        Materials.linear(ctx, state.finish == .walnut || state.finish == .ivory
-                         ? [Materials.rgb(0.90, 0.76, 0.46), Materials.rgb(0.58, 0.43, 0.20)]
-                         : [Materials.gray(state.finish == .satin ? 0.30 : 0.90), Materials.gray(state.finish == .satin ? 0.12 : 0.62)],
-                         [0, 1], from: CGPoint(x: r.minX, y: r.maxY), to: CGPoint(x: r.maxX, y: r.minY))
-        ctx.restoreGState()
-        metalDisc(ctx, at: Layout.eye, radius: 29)
-        ctx.setFillColor(Materials.gray(0.03))
-        ctx.fillEllipse(in: circle(Layout.eye, 24))
-        Materials.text("ŒIL MAGIQUE", in: ctx, center: CGPoint(x: r.midX, y: r.minY + 12), size: 6.5,
-                       color: Materials.gray(state.finish == .satin ? 0.85 : 0.12), font: "Futura-Medium", kern: 0.6)
-    }
-
     private func drawDialFrame(_ ctx: CGContext) {
-        let r = Layout.dial
-        recess(ctx, Materials.roundedRect(r.insetBy(dx: -6, dy: -6), 14))
-        metalBar(ctx, r.insetBy(dx: -3.5, dy: -3.5), radius: 11)
+        let r = Layout.dial   // le cadre chromé est dans le décor ; ici, le verre éclairé
         ctx.saveGState()
         ctx.addPath(Materials.roundedRect(r, 8))
         ctx.clip()
@@ -394,31 +190,6 @@ final class RadioSetView: DeckView {
             Materials.radial(ctx, [bulb, bulb.copy(alpha: 0) ?? bulb], [0, 1], center: CGPoint(x: x, y: r.midY), radius: 118)
         }
         ctx.restoreGState()
-    }
-
-    private func drawKeyBed(_ ctx: CGContext) {
-        let bed = Layout.keys[0].union(Layout.keys[2]).insetBy(dx: -4, dy: -4)
-        recess(ctx, Materials.roundedRect(bed, 7))
-        ctx.addPath(Materials.roundedRect(bed.insetBy(dx: 1.5, dy: 1.5), 6))
-        ctx.setFillColor(Materials.gray(0.04))
-        ctx.fillPath()
-        for (i, s) in ["PRÉCÉDENT", "LECTURE", "SUIVANT"].enumerated() {
-            label(ctx, s, at: CGPoint(x: Layout.keys[i].midX, y: 33))
-        }
-    }
-
-    private func drawKnobSeat(_ ctx: CGContext, _ c: CGPoint) {
-        ctx.setFillColor(Materials.gray(0, 0.28))
-        ctx.fillEllipse(in: circle(c, Layout.knobRadius + 4))
-        ctx.setStrokeColor(engraving)
-        ctx.setLineWidth(0.8)
-        // Secteur gradué autour de la molette.
-        for i in 0...10 {
-            let a = (225 - CGFloat(i) * 27) * .pi / 180
-            let r0 = Layout.knobRadius + 5, r1 = r0 + (i % 5 == 0 ? 4.5 : 2.5)
-            ctx.strokeLineSegments(between: [CGPoint(x: c.x + cos(a) * r0, y: c.y + sin(a) * r0),
-                                             CGPoint(x: c.x + cos(a) * r1, y: c.y + sin(a) * r1)])
-        }
     }
 
     // MARK: Petites pièces

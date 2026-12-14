@@ -375,6 +375,12 @@ final class CassetteDeckView: DeckView {
     private var dragStart: (y: CGFloat, value: Float) = (0, 0)
 
     private let cassette = CALayer()
+    /// Engrenages vus à travers la coque de l'appareil (centre, rayon, sens).
+    static let gears: [(center: CGPoint, radius: CGFloat, turn: CGFloat)] = [
+        (CGPoint(x: 358, y: 421), 15, 1), (CGPoint(x: 383, y: 413), 11, -1),
+        (CGPoint(x: 516, y: 180), 9, 1), (CGPoint(x: 396, y: 138), 11, -1)]
+    private var gearLayers: [CALayer] = []
+    private var gearSpinners: [TapeSpinner] = []
     private let back = CALayer()
     private let well = CALayer()
     private var packs: [CALayer] = []
@@ -394,9 +400,16 @@ final class CassetteDeckView: DeckView {
 
     override func buildLayers() {
         guard let layer else { return }
+        for _ in Self.gears {
+            let gear = CALayer()
+            gear.opacity = 0.55   // sous le plastique : on voit sa teinte à travers
+            layer.addSublayer(gear)
+            gearLayers.append(gear)
+            gearSpinners.append(TapeSpinner(gear))
+        }
         layer.addSublayer(cassette)
         cassette.addSublayer(back)
-        well.masksToBounds = true   // les galettes ne se voient que dans la fenêtre
+        well.masksToBounds = true   // les galettes restent dans la coque translucide
         cassette.addSublayer(well)
         for _ in 0..<2 {
             let pack = CALayer()
@@ -431,7 +444,7 @@ final class CassetteDeckView: DeckView {
 
     // MARK: Finitions
 
-    private var ink: CGColor { state.finish.isLight ? Materials.gray(0.16) : Materials.gray(0.86) }
+    private var ink: CGColor { Materials.gray(0.95) }
 
     private var meterStyle: TapeVUMeter.Style {
         let red = Materials.rgb(0.78, 0.12, 0.07)
@@ -443,13 +456,9 @@ final class CassetteDeckView: DeckView {
         case .walnut:
             return .init(face: (Materials.rgb(0.99, 0.92, 0.70), Materials.rgb(0.90, 0.78, 0.50)),
                          ink: Materials.gray(0.14), red: red, needle: Materials.gray(0.08))
-        case .aluminium:
+        case .aluminium, .ivory:
             return .init(face: (Materials.rgb(0.95, 0.96, 0.95), Materials.rgb(0.82, 0.85, 0.85)),
                          ink: Materials.gray(0.12), red: red, needle: Materials.rgb(0.75, 0.08, 0.05))
-        case .ivory:
-            return .init(face: (Materials.rgb(1, 0.78, 0.42), Materials.rgb(0.92, 0.56, 0.20)),
-                         ink: Materials.rgb(0.22, 0.09, 0.02), red: Materials.rgb(0.62, 0.05, 0.02),
-                         needle: Materials.rgb(0.2, 0.06, 0.02))
         }
     }
 
@@ -461,22 +470,19 @@ final class CassetteDeckView: DeckView {
         case .walnut:
             return .init(top: Materials.gray(0.93), bottom: Materials.gray(0.64), side: Materials.gray(0.36),
                          ink: Materials.gray(0.12))
-        case .aluminium:
+        case .aluminium, .ivory:
             return .init(top: Materials.gray(0.86), bottom: Materials.gray(0.70), side: Materials.gray(0.44),
                          ink: Materials.gray(0.1))
-        case .ivory:
-            return .init(top: Materials.rgb(0.36, 0.22, 0.16), bottom: Materials.rgb(0.24, 0.13, 0.09),
-                         side: Materials.rgb(0.12, 0.06, 0.04), ink: Materials.rgb(0.97, 0.93, 0.83))
         }
     }
 
     /// Teinte de la coque de la cassette.
     private var shellTone: (CGColor, CGColor, CGColor) {
         switch state.finish {
-        case .satin: return (Materials.gray(0.30, 0.96), Materials.gray(0.16, 0.97), Materials.gray(0.88))
-        case .walnut: return (Materials.rgb(0.34, 0.27, 0.23), Materials.rgb(0.19, 0.14, 0.12), Materials.rgb(0.93, 0.86, 0.72))
-        case .aluminium: return (Materials.rgb(0.55, 0.60, 0.64), Materials.rgb(0.34, 0.39, 0.43), Materials.gray(0.97))
-        case .ivory: return (Materials.rgb(0.93, 0.89, 0.78), Materials.rgb(0.78, 0.72, 0.59), Materials.rgb(0.28, 0.2, 0.12))
+        case .satin: return (Materials.gray(0.42, 0.52), Materials.gray(0.20, 0.60), Materials.gray(0.92))
+        case .walnut: return (Materials.rgb(0.95, 0.50, 0.20, 0.55), Materials.rgb(0.70, 0.28, 0.10, 0.62), Materials.rgb(1, 0.93, 0.82))
+        case .aluminium: return (Materials.rgb(0.40, 0.70, 0.95, 0.50), Materials.rgb(0.14, 0.40, 0.68, 0.60), Materials.gray(0.98))
+        case .ivory: return (Materials.rgb(0.96, 0.98, 1, 0.34), Materials.rgb(0.78, 0.83, 0.86, 0.46), Materials.gray(0.15))
         }
     }
 
@@ -486,27 +492,9 @@ final class CassetteDeckView: DeckView {
     private static let deckFront = CGRect(x: 8, y: 10, width: 524, height: 48)
 
     override func drawBody(_ ctx: CGContext) {
-        // Épaisseur : la tranche avant, puis le dessus.
-        ctx.saveGState()
-        ctx.addPath(Materials.roundedRect(Self.deckFront, 12))
-        ctx.clip()
-        Materials.fill(ctx, Self.deckFront, finish: state.finish, seed: 21)
-        ctx.setFillColor(Materials.gray(0, 0.42))
-        ctx.fill(Self.deckFront)
-        ctx.restoreGState()
-        ctx.saveGState()
-        ctx.addPath(Materials.roundedRect(Self.deckTop, 14))
-        ctx.clip()
-        Materials.fill(ctx, Self.deckTop, finish: state.finish)
-        ctx.restoreGState()
-        ctx.addPath(Materials.roundedRect(Self.deckTop.insetBy(dx: 0.8, dy: 0.8), 13.2))
-        ctx.setStrokeColor(Materials.gray(1, state.finish.isLight ? 0.7 : 0.2))
-        ctx.setLineWidth(1.6)
-        ctx.strokePath()
-        for x in [46.0, 494.0] as [CGFloat] {   // pieds
-            ctx.addPath(Materials.roundedRect(CGRect(x: x - 20, y: 2, width: 40, height: 10), 3))
-            ctx.setFillColor(Materials.gray(0.06))
-            ctx.fillPath()
+        // Coque en plastique translucide teinté : carte, mécanique et reflets sont calculés à l'avance.
+        if let plate = Plates.image("cassette-\(state.finish.rawValue)") {
+            ctx.draw(plate, in: CGRect(origin: .zero, size: Self.design))
         }
 
         // Bandeau : marque et type d'appareil.
@@ -520,31 +508,9 @@ final class CassetteDeckView: DeckView {
                        font: "DINCondensed-Bold", kern: 1)
         tapeRecess(ctx, CGRect(x: 494, y: 412, width: 15, height: 15), radius: 7.5, floor: Materials.gray(0.1))
 
-        // Puits de la cassette, avec le mécanisme au fond.
-        tapeRecess(ctx, Self.doorRect, radius: 12, floor: Materials.gray(0.055))
-        for c in Self.reels {   // broches d'entraînement visibles quand la cassette se soulève
-            ctx.setFillColor(Materials.gray(0.3))
-            ctx.fillEllipse(in: CGRect(x: c.x - 9, y: c.y - 9, width: 18, height: 18))
-        }
-
-        // Charnières de la porte.
-        for x in [Self.doorRect.minX + 46, Self.doorRect.maxX - 76] {
-            let hinge = CGRect(x: x, y: Self.doorRect.maxY - 3, width: 30, height: 9)
-            tapeSlab(ctx, Materials.roundedRect(hinge, 3), top: Materials.gray(0.85), bottom: Materials.gray(0.4), lift: 1.5)
-            ctx.setFillColor(Materials.gray(0.15))
-            ctx.fill(CGRect(x: x + 14.3, y: hinge.minY, width: 1.4, height: hinge.height))
-        }
-
-        // Boîtiers des vumètres.
-        for m in Self.meters {
-            tapeSlab(ctx, Materials.roundedRect(m.insetBy(dx: -5, dy: -5), 7),
-                     top: Materials.gray(0.24), bottom: Materials.gray(0.07), lift: 2)
-        }
-
         // Sélecteur de réducteur de bruit.
         Materials.text("RÉDUCTEUR DE BRUIT  NR", in: ctx, center: CGPoint(x: Self.dolbyRect.midX, y: Self.dolbyRect.maxY - 5),
                        size: 9, color: ink, font: "DINCondensed-Bold", kern: 0.5)
-        tapeRecess(ctx, CGRect(x: 412, y: 189, width: 96, height: 13), radius: 6, floor: Materials.gray(0.04))
         for (i, t) in ["ARRÊT", "B", "C"].enumerated() {
             Materials.text(t, in: ctx, center: CGPoint(x: 428 + CGFloat(i) * 32, y: 181), size: 9, color: ink,
                            font: "DINCondensed-Bold")
@@ -552,7 +518,6 @@ final class CassetteDeckView: DeckView {
 
         // Compteur et remise à zéro.
         let c = Self.counterRect
-        tapeRecess(ctx, c.insetBy(dx: -3, dy: -3), radius: 3, floor: Materials.gray(0.3))
         for i in 0..<3 {
             let cell = CGRect(x: c.minX + CGFloat(i) * 20 + 0.6, y: c.minY, width: 18.8, height: c.height)
             ctx.saveGState()
@@ -565,8 +530,6 @@ final class CassetteDeckView: DeckView {
                        font: "DINCondensed-Bold", kern: 0.8)
         Materials.text("0", in: ctx, center: CGPoint(x: Self.resetCenter.x, y: 140), size: 8, color: ink,
                        font: "DINCondensed-Bold")
-        tapeRecess(ctx, CGRect(x: Self.resetCenter.x - 9, y: Self.resetCenter.y - 9, width: 18, height: 18),
-                   radius: 9, floor: Materials.gray(0.05))
 
         // Niveau : graduations autour du bouton.
         for i in 0...10 {
@@ -580,26 +543,11 @@ final class CassetteDeckView: DeckView {
         Materials.text("NIVEAU", in: ctx, center: CGPoint(x: Self.knobCenter.x, y: 48), size: 9.5, color: ink,
                        font: "DINCondensed-Bold", kern: 1.5)
 
-        // Logement du clavier.
-        tapeRecess(ctx, CGRect(x: 22, y: 48, width: 366, height: 76), radius: 6, floor: Materials.gray(0.045))
-
         // Tranche avant : prise casque et fentes d'aération.
         Materials.text("CASQUE", in: ctx, center: CGPoint(x: 76, y: 23), size: 8.5, color: Materials.gray(0.92),
                        font: "DINCondensed-Bold", kern: 1)
-        ctx.setFillColor(Materials.gray(0.75))
-        ctx.fillEllipse(in: CGRect(x: 99, y: 15, width: 16, height: 16))
-        ctx.setFillColor(Materials.gray(0.03))
-        ctx.fillEllipse(in: CGRect(x: 102.5, y: 18.5, width: 9, height: 9))
-        for i in 0..<3 {
-            ctx.addPath(Materials.roundedRect(CGRect(x: 330, y: 17 + CGFloat(i) * 5, width: 120, height: 2.2), 1.1))
-            ctx.setFillColor(Materials.gray(0, 0.55))
-            ctx.fillPath()
-        }
         Materials.text("CHARGEMENT PAR LE DESSUS  ·  4,75 cm/s  ·  40 – 14 000 Hz", in: ctx,
                        center: CGPoint(x: 205, y: 138), size: 9, color: ink, font: "DINCondensed-Bold", kern: 0.6)
-        for x in [22.0, 518.0] as [CGFloat] {
-            Materials.screw(ctx, at: CGPoint(x: x, y: 24), radius: 4, angle: x / 90)
-        }
     }
 
     // MARK: Cassette
@@ -607,7 +555,7 @@ final class CassetteDeckView: DeckView {
     /// Fond de la coque, vu à travers la fenêtre.
     private func drawShellBack(_ ctx: CGContext) {
         ctx.addPath(Materials.roundedRect(Self.shell, 9))
-        ctx.setFillColor(Materials.gray(0.09))
+        ctx.setFillColor(Materials.gray(0.09, 0.62))
         ctx.fillPath()
         let w = Self.window
         // Graduation de la bande restante, imprimée sur le fond.
@@ -831,14 +779,20 @@ final class CassetteDeckView: DeckView {
         cassette.shadowColor = Materials.gray(0)
         cassette.shadowRadius = 9 * k
         cassette.shadowPath = Materials.roundedRect(scaled(Self.shell), 9 * k)
+        for (gear, g) in zip(gearLayers, Self.gears) {
+            let box = CGRect(x: g.center.x - g.radius, y: g.center.y - g.radius, width: g.radius * 2, height: g.radius * 2)
+            tapePlace(gear, box) { ctx in
+                if let sprite = Plates.image("gear") { ctx.draw(sprite, in: box) }
+            }
+        }
         tapePlace(back, Self.shell) { self.drawShellBack($0) }
         tapePlace(front, Self.shell) { self.drawShellFront($0) }
-        well.frame = scaled(Self.window)
-        well.cornerRadius = 7 * k
+        well.frame = scaled(Self.shell)
+        well.cornerRadius = 9 * k
         for (pack, c) in zip(packs, Self.reels) {
             let r = Self.packOuter
             tapePlace(pack, CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) { TapeKit.drawPack($0, center: c, radius: r) }
-            pack.position = scaled(CGPoint(x: c.x - Self.window.minX, y: c.y - Self.window.minY))
+            pack.position = scaled(CGPoint(x: c.x - Self.shell.minX, y: c.y - Self.shell.minY))
         }
         for (hub, c) in zip(hubs, Self.reels) {
             tapePlace(hub, CGRect(x: c.x - 22, y: c.y - 22, width: 44, height: 44)) {
@@ -998,6 +952,10 @@ final class CassetteDeckView: DeckView {
             pack.setAffineTransform(CGAffineTransform(scaleX: radius / Self.packOuter, y: radius / Self.packOuter))
             // Vitesse linéaire constante : la petite galette tourne vite, la grande lentement.
             spinners[i].set(period: Double(radius) / 17, running: state.playing && !ejected)
+        }
+        for (spinner, g) in zip(gearSpinners, Self.gears) {
+            // Plus l'engrenage est petit, plus il tourne vite ; deux voisins tournent en sens contraire.
+            spinner.set(period: Double(g.radius) / 6, running: state.playing && !ejected)
         }
         CATransaction.commit()
         applyCounter()

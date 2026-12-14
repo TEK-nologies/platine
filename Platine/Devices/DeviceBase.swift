@@ -66,7 +66,11 @@ class DeckView: NSView {
         if old.playing != new.playing || redraw { setRunning(new.playing) }
         refresh()
         if new.playing, timer == nil {
-            let t = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in self?.tick() }
+            let t = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
+                // Bureau recouvert par des fenêtres : rien à redessiner, on épargne la batterie.
+                guard let self, self.window?.occlusionState.contains(.visible) != false else { return }
+                self.tick()
+            }
             RunLoop.main.add(t, forMode: .common)
             timer = t
         } else if !new.playing {
