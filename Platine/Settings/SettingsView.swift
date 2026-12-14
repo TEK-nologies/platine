@@ -336,7 +336,7 @@ private struct DesktopSettings: View {
                 DeviceGallery(selection: $prefs.desktopStyle, finish: prefs.deviceFinish)
                 if prefs.desktopStyle.hasFinish {
                     Picker("Finition", selection: $prefs.deviceFinish) {
-                        ForEach(DeviceFinish.allCases) { Text($0.label).tag($0) }
+                        ForEach(DeviceFinish.allCases) { Text($0.label(for: prefs.desktopStyle)).tag($0) }
                     }
                 }
             } footer: {
