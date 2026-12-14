@@ -98,7 +98,7 @@ final class RadioSetView: DeckView {
     }
 
     private var look: Look {
-        let orange = Materials.rgb(1.0, 0.50, 0.16)
+        let orange = Materials.accent()
         if state.finish.isLight {
             return Look(glassTop: Materials.gray(0.98), glassBottom: Materials.gray(0.90),
                         ink: Materials.gray(0.14), accent: Materials.gray(0.35), needle: orange)

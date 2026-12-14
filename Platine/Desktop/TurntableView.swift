@@ -804,7 +804,7 @@ final class TurntableView: NSView {
                                 CGPoint(x: 2, y: -L - 1), CGPoint(x: -2, y: -L - 1), CGPoint(x: -5, y: -L + 2)])
         nose.closeSubpath()
         clipped(ctx, nose) {
-            Materials.linear(ctx, [tone(p.cartridge, 1.35), tone(p.cartridge, 1), tone(p.cartridge, 0.6)], [0, 0.5, 1],
+            Materials.linear(ctx, [Materials.accent(), Materials.accent(), Materials.accent()], [0, 0.5, 1],
                              from: CGPoint(x: -6, y: 0), to: CGPoint(x: 6, y: 0))
         }
         ctx.setFillColor(gray(0.95))

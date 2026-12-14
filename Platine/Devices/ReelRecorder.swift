@@ -189,7 +189,7 @@ final class ReelRecorderView: DeckView {
     }
 
     private var meterStyle: TapeVUMeter.Style {
-        let red = Materials.rgb(0.78, 0.12, 0.07)
+        let red = Materials.signalRed
         switch state.finish {
         case .satin:
             return .init(face: (Materials.rgb(0.97, 0.95, 0.87), Materials.rgb(0.86, 0.83, 0.72)),
@@ -199,7 +199,7 @@ final class ReelRecorderView: DeckView {
                          ink: Materials.gray(0.14), red: red, needle: Materials.gray(0.08))
         case .aluminium:
             return .init(face: (Materials.rgb(0.10, 0.20, 0.34), Materials.rgb(0.04, 0.09, 0.17)),
-                         ink: Materials.rgb(0.80, 0.92, 1), red: Materials.rgb(1, 0.40, 0.28),
+                         ink: Materials.rgb(0.80, 0.92, 1), red: Materials.signalRed,
                          needle: Materials.rgb(1, 1, 0.92))
         case .ivory:
             return .init(face: (Materials.rgb(0.98, 0.97, 0.93), Materials.rgb(0.90, 0.88, 0.80)),
@@ -598,7 +598,7 @@ final class ReelRecorderView: DeckView {
     private func layoutKeys() {
         let symbols = ["◀◀", "■", "▶", "❚❚", "▶▶"]
         let labels = [String(localized: "RETOUR"), String(localized: "ARRÊT"), String(localized: "LECTURE"), String(localized: "PAUSE"), String(localized: "AVANCE")]
-        let lamps: [CGColor?] = [nil, nil, Materials.rgb(0.25, 0.95, 0.4), Materials.rgb(1, 0.68, 0.15), nil]
+        let lamps: [CGColor?] = [nil, nil, Materials.accent(), Materials.gray(0.92), nil]
         let finish = state.finish
         keyImages = (0..<keys.count).map { i in
             let r = Self.keyRect(i)

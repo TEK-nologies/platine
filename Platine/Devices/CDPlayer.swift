@@ -109,7 +109,7 @@ enum DiscKit {
             let strength = exp(-d * d / 0.16)
             guard strength > 0.02 else { continue }
             let hue = max(0, min(0.85, 0.42 + d * 0.75))
-            let color = NSColor(hue: hue, saturation: 0.8, brightness: 1, alpha: alpha * strength)
+            let color = NSColor(hue: hue, saturation: 0.16, brightness: 1, alpha: alpha * strength)
                 .usingColorSpace(.sRGB)?.cgColor ?? Materials.gray(1, 0)
             ctx.setFillColor(color)
             ctx.move(to: c)
@@ -850,7 +850,7 @@ final class CDPlayerView: DeckView {
         discLayer.isHidden = !hasDisc
         glint.isHidden = !hasDisc || discFlipped
         cap.isHidden = !hasDisc
-        led.backgroundColor = state.playing ? Materials.rgb(0.25, 1.0, 0.45) : Materials.rgb(0.55, 0.10, 0.06)
+        led.backgroundColor = state.playing ? Materials.accent() : Materials.gray(0.25)
         updateLCD()
         CATransaction.commit()
         setRunning(state.playing)

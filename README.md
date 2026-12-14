@@ -19,7 +19,7 @@ macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTu
 > and contains no code, images or resources from any other app. Showing music in the notch is an idea many apps share
 > (see [Inspirations](#inspirations)); how Platine works is explained below, file by file.
 >
-> **Language:** the app's interface is in French for now. Translations are welcome.
+> **Languages:** English and French.
 
 ## What it does
 
@@ -40,7 +40,9 @@ macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTu
 <img src="docs/autorisations.png" width="420" alt="Permissions">
 </p>
 
-**Also:** a cassette deck and a CD player next to the turntable, four finishes (walnut, satin black, brushed aluminium, ivory), and a look per macOS Focus mode (System Settings › Focus › Focus Filters › Platine: device, finish and wallpaper). The interface is in French.
+**Also:** next to the turntable, nine more players (cassette deck, radio, CD player, portable CD, reel-to-reel, jukebox, MiniDisc, click-wheel player, MP3 stick), in four sober finishes (black, graphite, silver, white) where colour comes from the album art, and a look per macOS Focus mode (System Settings › Focus › Focus Filters › Platine: device, finish and wallpaper).
+
+<p align="center"><img src="docs/appareils.png" width="860" alt="Platine's players"></p>
 
 ## Install
 

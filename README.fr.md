@@ -26,7 +26,7 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 |---|---|
 | **L'île** | Une « île dynamique » dans l'encoche (ou en haut de l'écran sur un Mac sans encoche). Elle s'ouvre au survol avec des ressorts : pochette, titre, barre de progression réglable, commandes, ligne de paroles. Onglets : Agenda, Météo, Minuteur (avec arrêt de la musique à la fin), Étagère (glisser des fichiers, AirDrop), Miroir, Système. Aperçu à chaque nouveau morceau, volume et charge. |
 | **La platine** | Sur le bureau, un tourne-disque à courroie dessiné en Core Animation : poulie du moteur, plateau qui prend sa vitesse et ralentit, bras à contrepoids qui avance avec le morceau, lève-bras amorti, son du diamant qui se pose. À la souris : faire tourner le disque pour avancer/reculer, poser le bras pour aller à un moment, lever le lève-bras pour mettre en pause, 33/45 tours. |
-| **Les autres appareils** | Lecteur cassette (la bande passe d'une bobine à l'autre au fil du morceau, compteur et vumètres) et lecteur CD (disque irisé, afficheur). Quatre finitions : noyer, noir satiné, aluminium brossé, ivoire. |
+| **Les autres appareils** | Neuf lecteurs en plus de la platine (cassette, radio, CD, baladeur CD, magnétophone à bandes, juke-box, MiniDisc, baladeur à molette, clé MP3), en quatre finitions sobres : noir, graphite, argent, blanc. La couleur vient de la pochette. |
 | **Les ambiances** | Un appareil, une finition et un fond d'écran par mode de concentration (Réglages Système › Concentration › Filtres › Platine). |
 | **Les paroles** | Synchronisées (LRCLIB), en 5 styles dont un karaoké mot à mot. Sur le bureau elles s'effacent à l'approche de la souris pour ne jamais gêner. |
 | **La Scène** | Les paroles en plein écran (⌃⌥L) sur la pochette floutée qui dérive : défilement façon Musique (cliquez une ligne pour y aller), constellations où tout le morceau devient une carte du ciel, ou karaoké géant qui bat au rythme. |
@@ -34,6 +34,10 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 | **Face Unlock** | Déverrouillage par la webcam, avec anneau façon Face ID, enregistrement guidé et contrôle anti-photo (expérimental, voir [Sécurité](#sécurité)). |
 | **Avec macOS** | Actions dans l'app Raccourcis, Siri et Spotlight (« Qu'est-ce qui passe ? », lecture/pause, suivant, minuterie de sommeil) ; raccourcis clavier ⌃⌥P (île) et ⌃⌥Espace (lecture/pause) ; carte « J'écoute » partagée avec le menu de partage d'Apple (Messages, AirDrop…) ; décalage des paroles mémorisé pour chaque morceau, et calé automatiquement sur la voix à la première écoute ; `now-playing.json` mis à jour en direct pour vos scripts (tmux, SketchyBar…). |
 | **Et aussi** | Beat Glow (contour de l'écran au rythme), sons du clavier, journal d'écoute, liens `platine://` pour Raycast/Alfred. |
+
+<p align="center">
+<img src="docs/appareils.png" width="860" alt="Les lecteurs de Platine">
+</p>
 
 <p align="center">
 <img src="docs/bienvenue.png" width="420" alt="Assistant de bienvenue">

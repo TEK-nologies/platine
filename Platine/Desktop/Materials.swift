@@ -21,9 +21,15 @@ enum DeviceFinish: String, CaseIterable, Identifiable, Sendable {
 /// Le tirage est déterministe : le veinage est le même d'un lancement à l'autre.
 enum Materials {
     static func gray(_ w: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: w, green: w, blue: w, alpha: a) }
+    /// Palette sobre : toute teinte demandée par un décor est ramenée au gris de même clarté.
+    /// La couleur vient de la pochette et des deux signaux ci-dessous, rien d'autre.
     static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor {
-        CGColor(srgbRed: r, green: g, blue: b, alpha: a)
+        gray(0.2126 * r + 0.7152 * g + 0.0722 * b, a)
     }
+    /// L'accent de Platine (celui de l'icône) : aiguilles, témoins de lecture.
+    static func accent(_ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: 1, green: 0.55, blue: 0.20, alpha: a) }
+    /// Zone de saturation des vumètres.
+    static var signalRed: CGColor { CGColor(srgbRed: 0.86, green: 0.22, blue: 0.16, alpha: 1) }
 
     /// Image dessinée en points (origine en bas à gauche) à l'échelle demandée.
     static func image(_ size: CGSize, scale: CGFloat, draw: (CGContext) -> Void) -> CGImage? {

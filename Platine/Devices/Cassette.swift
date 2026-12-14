@@ -434,7 +434,7 @@ final class CassetteDeckView: DeckView {
     private var ink: CGColor { Materials.gray(state.finish.isLight ? 0.18 : 0.90) }
 
     private var meterStyle: TapeVUMeter.Style {
-        let red = Materials.rgb(0.86, 0.22, 0.16), orange = Materials.rgb(1, 0.55, 0.20)
+        let red = Materials.signalRed, orange = Materials.accent()
         if state.finish.isLight {
             return .init(face: (Materials.gray(0.97), Materials.gray(0.90)), ink: Materials.gray(0.16), red: red, needle: orange)
         }
@@ -839,7 +839,7 @@ final class CassetteDeckView: DeckView {
                     ctx.scaleBy(x: k, y: k)
                     ctx.translateBy(x: -r.minX + 6, y: -r.minY + 8)
                     TapeKeyStyle.draw(ctx, r, style: style, symbol: symbols[i], label: labels[i], down: down,
-                                      accent: i == 2 && down ? Materials.rgb(1, 0.55, 0.20) : nil)
+                                      accent: i == 2 && down ? Materials.accent() : nil)
                 }
             }
             keys[i].frame = bounds
@@ -894,7 +894,7 @@ final class CassetteDeckView: DeckView {
         }
         lamp.frame = scaled(CGRect(x: 496.5, y: 414.5, width: 10, height: 10))
         lamp.cornerRadius = 5 * k
-        lamp.shadowColor = Materials.rgb(1, 0.5, 0.1)
+        lamp.shadowColor = Materials.accent()
         lamp.shadowOffset = .zero
         lamp.shadowRadius = 5 * k
         applyControls()
@@ -962,7 +962,7 @@ final class CassetteDeckView: DeckView {
         dolbyCap.position = scaled(CGPoint(x: 428 + CGFloat(min(max(dolby, 0), 2)) * 32, y: 195.5))
         knob.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat.pi * 0.75 - CGFloat(level) * .pi * 1.5))
         let on = state.playing && !ejected
-        lamp.backgroundColor = on ? Materials.rgb(1, 0.62, 0.18) : Materials.rgb(0.32, 0.13, 0.05)
+        lamp.backgroundColor = on ? Materials.accent() : Materials.gray(0.16)
         lamp.shadowOpacity = on ? 1 : 0
         resetCap.setAffineTransform(held == .reset ? CGAffineTransform(scaleX: 0.84, y: 0.84) : .identity)
         CATransaction.commit()

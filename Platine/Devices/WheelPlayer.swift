@@ -9,7 +9,7 @@ enum PocketKit {
     typealias RGB = (CGFloat, CGFloat, CGFloat)
 
     static func color(_ c: RGB, _ a: CGFloat = 1) -> CGColor { Materials.rgb(c.0, c.1, c.2, a) }
-    static func ns(_ c: RGB, _ a: CGFloat = 1) -> NSColor { NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: a) }
+    static func ns(_ c: RGB, _ a: CGFloat = 1) -> NSColor { NSColor(cgColor: color(c, a)) ?? .white }
 
     /// Écart signé entre deux angles (radians), ramené dans ]-π, π].
     static func angleDelta(from a: CGFloat, to b: CGFloat) -> CGFloat {
@@ -637,7 +637,7 @@ final class WheelPlayerView: DeckView {
     private func renderScreen(_ ctx: CGContext) {
         let s = skin
         let r = CGRect(origin: .zero, size: Self.lcd.size)
-        let ink = PocketKit.color(s.ink), dim = PocketKit.color(s.dim), accent = PocketKit.color(s.accent)
+        let ink = PocketKit.color(s.ink), dim = PocketKit.color(s.dim), accent = Materials.accent()
         Materials.linear(ctx, [PocketKit.color(s.screenTop), PocketKit.color(s.screenBottom)], [0, 1],
                          from: CGPoint(x: 0, y: r.maxY), to: .zero)
         let empty = state.title.isEmpty
@@ -735,7 +735,7 @@ final class WheelPlayerView: DeckView {
         } else {
             // Sans pochette : un disque dessiné, aux couleurs de l'appareil.
             let s = skin
-            Materials.linear(ctx, [PocketKit.color(s.accent, 0.85), PocketKit.color(s.accent, 0.35)], [0, 1],
+            Materials.linear(ctx, [Materials.accent(0.85), Materials.accent(0.35)], [0, 1],
                              from: CGPoint(x: r.minX, y: r.maxY), to: CGPoint(x: r.maxX, y: r.minY))
             let c = CGPoint(x: r.midX, y: r.midY), R = min(r.width, r.height) * 0.36
             PocketKit.solid(ctx, CGPath(ellipseIn: PocketKit.ellipse(c, R), transform: nil), Materials.gray(0.07, 0.92))
@@ -789,7 +789,7 @@ final class WheelPlayerView: DeckView {
         playhead.position = scaled(CGPoint(x: Self.lcd.minX + bar.minX + bar.width * p, y: Self.lcd.minY + bar.midY))
 
         let font = PocketKit.font("DINAlternate-Bold", 9.5)
-        let timeColor = scrubPosition != nil ? PocketKit.color(s.accent) : (cover ? Materials.gray(0.85) : PocketKit.color(s.dim))
+        let timeColor = scrubPosition != nil ? Materials.accent() : (cover ? Materials.gray(0.85) : PocketKit.color(s.dim))
         for (t, string, x, mode) in [(elapsed, known || live > 0 ? PocketKit.time(live) : "-:--", bar.minX,
                                       CATextLayerAlignmentMode.left),
                                      (remaining, known ? "-" + PocketKit.time(state.duration - live) : "-:--", bar.maxX - 60,

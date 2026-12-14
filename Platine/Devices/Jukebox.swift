@@ -320,7 +320,7 @@ final class JukeboxView: DeckView {
         let code = Self.selection(for: state.title)
         let letters = "ABCDEFGH".map(String.init)
         let paper = Materials.rgb(0.93, 0.89, 0.77)
-        let red = Materials.rgb(0.68, 0.10, 0.08)
+        let red = Materials.accent()
         // Fiches latérales : les autres disques, réglure sans texte inventé.
         for side in 0..<2 {
             for row in 0..<4 {
@@ -394,7 +394,7 @@ final class JukeboxView: DeckView {
         ctx.addPath(Materials.roundedRect(cap, 6))
         ctx.clip()
         let red = index == 1
-        Materials.linear(ctx, red ? [Materials.rgb(0.90, 0.24, 0.16), Materials.rgb(0.52, 0.05, 0.04)]
+        Materials.linear(ctx, red ? [Materials.accent(), Materials.accent()]
                                   : [Materials.rgb(0.99, 0.96, 0.87), Materials.rgb(0.79, 0.74, 0.61)], [0, 1],
                          from: CGPoint(x: cap.midX, y: cap.maxY), to: CGPoint(x: cap.midX, y: cap.minY))
         ctx.setFillColor(Materials.gray(1, 0.28))
