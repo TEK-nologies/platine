@@ -32,7 +32,7 @@ xcodegen generate --quiet
 # PLATINE_DEMO=1 ./build.sh : ajoute l'outil de tournage (platine://record), jamais dans une version publiée.
 [[ -n "${PLATINE_DEMO:-}" ]] && SIGN+=(SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) PLATINE_DEMO')
 xcodebuild -project Platine.xcodeproj -scheme Platine -configuration Release \
-  -derivedDataPath build -quiet build "${SIGN[@]}"
+  -destination "generic/platform=macOS" -derivedDataPath build -quiet build "${SIGN[@]}"
 
 rm -rf Platine.app
 cp -R build/Build/Products/Release/Platine.app .

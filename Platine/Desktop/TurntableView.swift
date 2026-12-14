@@ -460,7 +460,7 @@ final class TurntableView: NSView {
         }
 
         label("PLATINE", CGPoint(x: 230, y: 21), 9, kern: 5)
-        label("COURROIE  33⅓ · 45", CGPoint(x: 340, y: 21), 5.5)
+        label(String(localized: "COURROIE  33⅓ · 45"), CGPoint(x: 340, y: 21), 5.5)
 
         drawHinges(ctx, px: px, metal: p.platter)
         drawPlatterBase(ctx, px: px, metal: p.platter)
@@ -483,11 +483,11 @@ final class TurntableView: NSView {
 
         // Marche / arrêt : collerette usinée.
         recess(ctx, CGPath(ellipseIn: disc(startCenter, 19.5), transform: nil))
-        label("MARCHE·ARRÊT", CGPoint(x: startCenter.x + 4, y: 35.5), 5.5)
+        label(String(localized: "MARCHE·ARRÊT"), CGPoint(x: startCenter.x + 4, y: 35.5), 5.5)
 
         // Touches de vitesse dans leur découpe commune.
         recess(ctx, Materials.roundedRect(CGRect(x: 401, y: 73, width: 48, height: 34), 5))
-        label("TOURS / MIN", CGPoint(x: 425, y: 65.5), 5.5)
+        label(String(localized: "TOURS / MIN"), CGPoint(x: 425, y: 65.5), 5.5)
 
         // Embase du bras, avec ses deux vis de réglage.
         let pivot = armPivot
@@ -531,11 +531,11 @@ final class TurntableView: NSView {
         }
         line(ctx, CGPoint(x: s.x, y: s.y + 1), CGPoint(x: s.x, y: s.y + 9.5), gray(0.05), 2.6)
         line(ctx, CGPoint(x: s.x, y: s.y + 2), CGPoint(x: s.x, y: s.y + 9), Materials.rgb(1, 0.35, 0.2), 1.2)
-        label("ANTIPATINAGE", CGPoint(x: s.x, y: 269), 5, kern: 0.3)
+        label(String(localized: "ANTIPATINAGE"), CGPoint(x: s.x, y: 269), 5, kern: 0.3)
 
         // Relevage : platine du levier et repères haut / bas.
         puck(ctx, px, cueCenter, r: 9, h: 3, metal: (p.fitting + 0.05, p.fitting + 0.05, p.fitting + 0.06))
-        label("LEVIER", CGPoint(x: cueCenter.x + 3, y: 199), 5.5)
+        label(String(localized: "LEVIER"), CGPoint(x: cueCenter.x + 3, y: 199), 5.5)
 
         drawArmRest(ctx, px: px, metal: p.arm, fitting: p.fitting)
     }

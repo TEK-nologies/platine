@@ -151,12 +151,12 @@ struct IslandRootView: View {
                 Text("\(Int(v * 100))").font(.system(size: 12, weight: .semibold).monospacedDigit()).frame(width: 30)
             case .charging(let pct):
                 Image(systemName: "bolt.fill").font(.system(size: 15)).foregroundStyle(.green)
-                Text("En charge").font(.system(size: 13, weight: .semibold))
+                Text(String(localized: "En charge")).font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 Text("\(pct) %").font(.system(size: 13, weight: .semibold).monospacedDigit()).foregroundStyle(.green)
             case .timerDone:
                 Image(systemName: "timer").font(.system(size: 15, weight: .semibold)).foregroundStyle(.orange)
-                Text("Minuteur terminé").font(.system(size: 13, weight: .semibold))
+                Text(String(localized: "Minuteur terminé")).font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
             }
         }
@@ -310,7 +310,7 @@ struct IslandRootView: View {
                     .frame(width: 56, height: 56)
                     .onTapGesture { music.openSourceApp() }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(music.track?.title ?? "Rien en lecture")
+                    Text(music.track?.title ?? String(localized: "Rien en lecture"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -356,7 +356,7 @@ struct IslandRootView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressScaleStyle())
-                        .help("Paroles en grand (⌃⌥L)")
+                        .help(String(localized: "Paroles en grand (⌃⌥L)"))
                     }
                 }
                 .frame(width: 60, alignment: .trailing)
@@ -382,7 +382,7 @@ struct IslandRootView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressScaleStyle())
-            .help("Partager ce morceau")
+            .help(String(localized: "Partager ce morceau"))
         }
     }
 
@@ -391,19 +391,19 @@ struct IslandRootView: View {
         if prefs.lyricsEnabled && lyricsStore.status == .synced {
             Menu {
                 switch autoSync.state {
-                case .listening: Text("Calage automatique : écoute de la voix…")
-                case .applied(let ms): Text("Calé automatiquement : \(String(format: "%+.2f", ms / 1000)) s")
-                case .unsure: Text("Calage automatique : pas assez net, rien changé")
-                case .noSound: Text("Calage automatique : le son ne sort pas de ce Mac")
+                case .listening: Text(String(localized: "Calage automatique : écoute de la voix…"))
+                case .applied(let ms): Text(String(localized: "Calé automatiquement : \(String(format: "%+.2f", ms / 1000)) s"))
+                case .unsure: Text(String(localized: "Calage automatique : pas assez net, rien changé"))
+                case .noSound: Text(String(localized: "Calage automatique : le son ne sort pas de ce Mac"))
                 case .idle: EmptyView()
                 }
-                Button("Recaler sur la voix (40 s d'écoute)") { autoSync.recalibrate() }
+                Button(String(localized: "Recaler sur la voix (40 s d'écoute)")) { autoSync.recalibrate() }
                 Divider()
-                Button("Paroles en retard : les avancer de 0,25 s") { lyricsStore.nudge(250) }
-                Button("Paroles en avance : les retarder de 0,25 s") { lyricsStore.nudge(-250) }
+                Button(String(localized: "Paroles en retard : les avancer de 0,25 s")) { lyricsStore.nudge(250) }
+                Button(String(localized: "Paroles en avance : les retarder de 0,25 s")) { lyricsStore.nudge(-250) }
                 if lyricsStore.songOffsetMs != 0 {
                     Divider()
-                    Button("Réinitialiser pour ce morceau (\(String(format: "%+.2f", lyricsStore.songOffsetMs / 1000)) s)") {
+                    Button(String(localized: "Réinitialiser pour ce morceau (\(String(format: "%+.2f", lyricsStore.songOffsetMs / 1000)) s)")) {
                         lyricsStore.setSongOffset(0, manual: true)
                     }
                 }
@@ -417,7 +417,7 @@ struct IslandRootView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Synchroniser les paroles de ce morceau")
+            .help(String(localized: "Synchroniser les paroles de ce morceau"))
         }
     }
 
@@ -504,14 +504,14 @@ struct CalendarTab: View {
         Group {
             if !calendar.isAuthorized {
                 VStack(spacing: 8) {
-                    Text("Autorisez l'accès au Calendrier pour voir vos événements.")
+                    Text(String(localized: "Autorisez l'accès au Calendrier pour voir vos événements."))
                         .font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
                     Button("Autoriser") { calendar.requestAccessIfNeeded() }
                         .controlSize(.small)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if calendar.items.isEmpty {
-                Text("Rien de prévu aujourd'hui ni demain")
+                Text(String(localized: "Rien de prévu aujourd'hui ni demain"))
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -535,11 +535,11 @@ struct CalendarTab: View {
     }
 
     static func when(_ item: CalendarService.Item) -> String {
-        let day = Calendar.current.isDateInToday(item.start) ? "Aujourd'hui" : "Demain"
-        if item.isAllDay { return "\(day) · toute la journée" }
+        let day = Calendar.current.isDateInToday(item.start) ? "Aujourd'hui" : String(localized: "Demain")
+        if item.isAllDay { return String(localized: "\(day) · toute la journée") }
         let start = item.start.formatted(date: .omitted, time: .shortened)
         let end = item.end.formatted(date: .omitted, time: .shortened)
-        return item.start < Date() ? "En cours · jusqu'à \(end)" : "\(day) · \(start) – \(end)"
+        return item.start < Date() ? String(localized: "En cours · jusqu'à \(end)") : "\(day) · \(start) – \(end)"
     }
 }
 
@@ -585,7 +585,7 @@ struct WeatherTab: View {
             }
             .foregroundStyle(.white)
         } else {
-            Text(weather.error ?? "Chargement de la météo…")
+            Text(weather.error ?? String(localized: "Chargement de la météo…"))
                 .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -8,9 +8,9 @@ enum PreferredPlayer: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .auto: return "Automatique"
+        case .auto: return String(localized: "Automatique")
         case .spotify: return "Spotify"
-        case .music: return "Musique (Apple Music)"
+        case .music: return String(localized: "Musique (Apple Music)")
         }
     }
 }
@@ -20,11 +20,11 @@ enum LyricsStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .karaoke: return "Karaoké (mot à mot)"
-        case .highlight: return "Trois lignes"
-        case .fade: return "Fondu"
-        case .stars: return "Constellations"
-        case .minimal: return "Minimal"
+        case .karaoke: return String(localized: "Karaoké (mot à mot)")
+        case .highlight: return String(localized: "Trois lignes")
+        case .fade: return String(localized: "Fondu")
+        case .stars: return String(localized: "Constellations")
+        case .minimal: return String(localized: "Minimal")
         }
     }
 }
@@ -34,20 +34,20 @@ enum DesktopStyle: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .off: return "Désactivé"
-        case .turntable: return "Platine vinyle"
-        case .cassette: return "Lecteur cassette"
-        case .cd: return "Lecteur CD"
-        case .reel: return "Magnétophone à bandes"
-        case .portableCD: return "Baladeur CD"
+        case .off: return String(localized: "Désactivé")
+        case .turntable: return String(localized: "Platine vinyle")
+        case .cassette: return String(localized: "Lecteur cassette")
+        case .cd: return String(localized: "Lecteur CD")
+        case .reel: return String(localized: "Magnétophone à bandes")
+        case .portableCD: return String(localized: "Baladeur CD")
         case .minidisc: return "MiniDisc"
-        case .wheel: return "Baladeur à molette"
-        case .stick: return "Clé MP3"
-        case .radio: return "Poste de radio"
+        case .wheel: return String(localized: "Baladeur à molette")
+        case .stick: return String(localized: "Clé MP3")
+        case .radio: return String(localized: "Poste de radio")
         case .jukebox: return "Juke-box"
         case .sleeve: return "Pochette"
         case .aura: return "Aura"
-        case .scene: return "Fond animé"
+        case .scene: return String(localized: "Fond animé")
         }
     }
 }
@@ -57,11 +57,11 @@ enum DesktopPosition: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .center: return "Centre"
-        case .bottomLeft: return "En bas à gauche"
-        case .bottomRight: return "En bas à droite"
-        case .topLeft: return "En haut à gauche"
-        case .topRight: return "En haut à droite"
+        case .center: return String(localized: "Centre")
+        case .bottomLeft: return String(localized: "En bas à gauche")
+        case .bottomRight: return String(localized: "En bas à droite")
+        case .topLeft: return String(localized: "En haut à gauche")
+        case .topRight: return String(localized: "En haut à droite")
         }
     }
     var alignment: Alignment {
@@ -80,13 +80,13 @@ enum ClockStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .glass: return "Verre"
-        case .classic: return "Classique"
+        case .glass: return String(localized: "Verre")
+        case .classic: return String(localized: "Classique")
         case .mono: return "Monospace"
         case .serif: return "Serif"
-        case .rounded: return "Arrondie"
-        case .thin: return "Fine"
-        case .bold: return "Grasse"
+        case .rounded: return String(localized: "Arrondie")
+        case .thin: return String(localized: "Fine")
+        case .bold: return String(localized: "Grasse")
         }
     }
 }
@@ -96,7 +96,7 @@ enum ClockStyle: String, CaseIterable, Identifiable {
 enum LockCardPosition: String, CaseIterable, Identifiable {
     case middle, low
     var id: String { rawValue }
-    var label: String { self == .middle ? "Au centre" : "Juste au-dessus de votre photo" }
+    var label: String { self == .middle ? String(localized: "Au centre") : String(localized: "Juste au-dessus de votre photo") }
 }
 
 /// Ce que Platine ajoute à l'écran verrouillé.
@@ -105,9 +105,9 @@ enum LockStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .lyrics: return "Paroles seulement"
-        case .vinyl: return "Vinyle et paroles"
-        case .card: return "Lecteur complet"
+        case .lyrics: return String(localized: "Paroles seulement")
+        case .vinyl: return String(localized: "Vinyle et paroles")
+        case .card: return String(localized: "Lecteur complet")
         }
     }
 }
@@ -117,11 +117,11 @@ enum KeySoundProfile: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .off: return "Désactivé"
-        case .office: return "Bureau"
-        case .retro: return "Mécanique rétro"
-        case .typewriter: return "Machine à écrire"
-        case .bubble: return "Bulles"
+        case .off: return String(localized: "Désactivé")
+        case .office: return String(localized: "Bureau")
+        case .retro: return String(localized: "Mécanique rétro")
+        case .typewriter: return String(localized: "Machine à écrire")
+        case .bubble: return String(localized: "Bulles")
         }
     }
 }
@@ -129,7 +129,7 @@ enum KeySoundProfile: String, CaseIterable, Identifiable {
 enum FaceUnlockMode: String, CaseIterable, Identifiable {
     case island, corner
     var id: String { rawValue }
-    var label: String { self == .island ? "Dans l'île (visible)" : "Discret, dans un coin" }
+    var label: String { self == .island ? String(localized: "Dans l'île (visible)") : String(localized: "Discret, dans un coin") }
 }
 
 // MARK: - Préférences persistées

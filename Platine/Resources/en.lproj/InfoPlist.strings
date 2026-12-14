@@ -1,0 +1,7 @@
+"NSAppleEventsUsageDescription" = "Platine reads the current track in Spotify, Music or a YouTube video in your browser, and controls playback.";
+"NSAudioCaptureUsageDescription" = "Platine listens to the Mac's sound to animate the island and screen edge to the music. Nothing is recorded or sent.";
+"NSCameraUsageDescription" = "Platine uses the camera for Face Unlock and the island mirror, only when you use them. No image is saved.";
+"NSBluetoothAlwaysUsageDescription" = "Platine shows your AirPods and their battery in the island when they connect.";
+"NSCalendarsFullAccessUsageDescription" = "Platine shows your upcoming events in the island.";
+"NSLocationUsageDescription" = "Platine shows the weather where you are.";
+"NSLocationWhenInUseUsageDescription" = "Platine shows the weather where you are.";

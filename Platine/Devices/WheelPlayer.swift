@@ -237,9 +237,9 @@ final class WheelPlayerView: DeckView {
         case playing, cover, details
         var label: String {
             switch self {
-            case .playing: return "En lecture"
-            case .cover: return "Grande pochette"
-            case .details: return "Détails du morceau"
+            case .playing: return String(localized: "En lecture")
+            case .cover: return String(localized: "Grande pochette")
+            case .details: return String(localized: "Détails du morceau")
             }
         }
     }
@@ -253,7 +253,7 @@ final class WheelPlayerView: DeckView {
     static let centerRadius: CGFloat = 26
     private static let lcd = CGRect(x: 34, y: 212, width: 176, height: 184)
     private static let holdSlot = CGRect(x: 160, y: 418, width: 44, height: 11)
-    private static let menuItems = Screen.allCases.map(\.label) + ["Revenir au début"]
+    private static let menuItems = Screen.allCases.map(\.label) + [String(localized: "Revenir au début")]
     /// Un tour complet de molette = une minute de musique.
     static let secondsPerTurn = 60.0
 
@@ -499,7 +499,7 @@ final class WheelPlayerView: DeckView {
         let ink = PocketKit.color(s.touchInk)
         let lip = Materials.gray(state.finish == .walnut ? 1 : 0, 0.45)
         let mid = (Self.ringRadius + Self.centerRadius) / 2 + 1
-        PocketKit.engraved("MENU", in: ctx, CGRect(x: c.x - 30, y: c.y + mid - 7, width: 60, height: 14),
+        PocketKit.engraved(String(localized: "MENU"), in: ctx, CGRect(x: c.x - 30, y: c.y + mid - 7, width: 60, height: 14),
                            font: PocketKit.font("DINAlternate-Bold", 11), ink: ink, lip: lip, kern: 2)
         for (icon, p, size) in [(PocketKit.Icon.previous, CGPoint(x: c.x - mid, y: c.y), 9.0),
                                 (.next, CGPoint(x: c.x + mid, y: c.y), 9.0),
@@ -660,7 +660,7 @@ final class WheelPlayerView: DeckView {
         ctx.setFillColor(accent.copy(alpha: 0.75)!)
         ctx.fill(CGRect(x: 0, y: 165.2, width: r.width, height: 0.8))
         PocketKit.solid(ctx, PocketKit.icon(state.playing ? .play : .pause, center: CGPoint(x: 11, y: 175), size: 8), accent)
-        let header = menuOpen ? "PLATINE" : (screen == .details ? "DÉTAILS" : "EN LECTURE")
+        let header = menuOpen ? "PLATINE" : (screen == .details ? String(localized: "DÉTAILS") : String(localized: "EN LECTURE"))
         PocketKit.text(header, in: ctx, CGRect(x: 30, y: 168, width: 116, height: 14),
                        font: PocketKit.font("DINAlternate-Bold", 10.5), color: ink, align: .center, kern: 1.6)
         drawBattery(ctx, CGRect(x: 149, y: 171, width: 19, height: 8.5), ink)
@@ -682,7 +682,7 @@ final class WheelPlayerView: DeckView {
                 ctx.setFillColor(dim.copy(alpha: 0.22)!)
                 ctx.fill(CGRect(x: 12, y: row.minY, width: r.width - 12, height: 0.6))
             }
-            PocketKit.text(empty ? "Aucun morceau" : state.title, in: ctx, CGRect(x: 12, y: 8, width: 152, height: 14),
+            PocketKit.text(empty ? String(localized: "Aucun morceau") : state.title, in: ctx, CGRect(x: 12, y: 8, width: 152, height: 14),
                            font: PocketKit.font("AvenirNextCondensed-Medium", 10.5), color: dim, align: .center)
             return
         }
@@ -700,16 +700,16 @@ final class WheelPlayerView: DeckView {
             drawArtwork(ctx, art)
             ctx.restoreGState()
             PocketKit.stroke(ctx, CGPath(rect: art.insetBy(dx: 0.4, dy: 0.4), transform: nil), Materials.gray(1, 0.18), 0.8)
-            PocketKit.text(empty ? "" : (state.artist.isEmpty ? "Artiste inconnu" : state.artist), in: ctx,
+            PocketKit.text(empty ? "" : (state.artist.isEmpty ? String(localized: "Artiste inconnu") : state.artist), in: ctx,
                            CGRect(x: 10, y: 26, width: 156, height: 13),
                            font: PocketKit.font("AvenirNextCondensed-Medium", 11), color: dim, align: .center)
         case .details:
             let rows: [(String, String)] = [("TITRE", empty ? "—" : ""), ("ARTISTE", state.artist.isEmpty ? "—" : state.artist),
-                                            ("DURÉE", state.duration > 0 ? PocketKit.time(state.duration) : "inconnue"),
-                                            ("SOURCE", empty ? "—" : (state.playing ? "en lecture" : "en pause"))]
+                                            (String(localized: "DURÉE"), state.duration > 0 ? PocketKit.time(state.duration) : "inconnue"),
+                                            ("SOURCE", empty ? "—" : (state.playing ? String(localized: "en lecture") : String(localized: "en pause")))]
             for (i, row) in rows.enumerated() {
                 let y = 133 - CGFloat(i) * 29
-                PocketKit.text(i == 3 ? "ÉTAT" : row.0, in: ctx, CGRect(x: 12, y: y + 15, width: 152, height: 11),
+                PocketKit.text(i == 3 ? String(localized: "ÉTAT") : row.0, in: ctx, CGRect(x: 12, y: y + 15, width: 152, height: 11),
                                font: PocketKit.font("DINAlternate-Bold", 8), color: accent, kern: 1.5)
                 PocketKit.text(row.1, in: ctx, CGRect(x: 12, y: y, width: 152, height: 16),
                                font: PocketKit.font("AvenirNextCondensed-DemiBold", 13), color: ink)
@@ -804,7 +804,7 @@ final class WheelPlayerView: DeckView {
         }
 
         // Titre.
-        let title = state.title.isEmpty ? "Aucun morceau" : state.title
+        let title = state.title.isEmpty ? String(localized: "Aucun morceau") : state.title
         titleLine.isHidden = menuOpen
         switch screen {
         case .playing:
@@ -1037,7 +1037,7 @@ final class WheelPlayerView: DeckView {
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         (super.accessibilityCustomActions() ?? []) + [
-            NSAccessibilityCustomAction(name: "Changer de vue") { [weak self] in
+            NSAccessibilityCustomAction(name: String(localized: "Changer de vue")) { [weak self] in
                 guard let self, !self.locked else { return false }
                 self.select()
                 return true

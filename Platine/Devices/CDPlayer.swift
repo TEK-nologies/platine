@@ -179,7 +179,7 @@ enum DiscKit {
                          from: CGPoint(x: box.minX, y: box.maxY), to: CGPoint(x: box.maxX, y: box.minY))
         if artwork != nil {
             ring(ctx, c, r * 0.9, color: Materials.gray(0, 0.11), width: r * 0.11)
-            curvedText(ctx, "AUDIO NUMÉRIQUE · STÉRÉO · PLATINE", center: c, radius: r * 0.9,
+            curvedText(ctx, String(localized: "AUDIO NUMÉRIQUE · STÉRÉO · PLATINE"), center: c, radius: r * 0.9,
                        size: r * 0.052, color: Materials.gray(1, 0.82))
         }
         ctx.restoreGState()
@@ -587,7 +587,7 @@ final class CDPlayerView: DeckView {
         DiscKit.leftText(ctx, "PLATINE", x: 30, midY: 436, size: 13, color: s.print, bold: true, kern: 3)
         DiscKit.leftText(ctx, "CD · 01", x: 360, midY: 436, size: 9, color: s.print, bold: true, kern: 1)
         DiscKit.leftText(ctx, "CHARGEMENT", x: 30, midY: 156, size: 6.5, color: s.print, kern: 1)
-        DiscKit.leftText(ctx, "PAR LE DESSUS", x: 30, midY: 147, size: 6.5, color: s.print, kern: 1)
+        DiscKit.leftText(ctx, String(localized: "PAR LE DESSUS"), x: 30, midY: 147, size: 6.5, color: s.print, kern: 1)
         DiscKit.leftText(ctx, "16 bits", x: 372, midY: 156, size: 6.5, color: s.print, kern: 1)
         DiscKit.leftText(ctx, "44,1 kHz", x: 372, midY: 147, size: 6.5, color: s.print, kern: 1)
 
@@ -617,7 +617,7 @@ final class CDPlayerView: DeckView {
             ctx.setFillColor(Materials.gray(0, 0.55))
             ctx.fillPath()
         }
-        Materials.text("LECTURE", in: ctx, center: CGPoint(x: 306, y: 43.5), size: 5.5, color: s.panelPrint, kern: 1.5)
+        Materials.text(String(localized: "LECTURE"), in: ctx, center: CGPoint(x: 306, y: 43.5), size: 5.5, color: s.panelPrint, kern: 1.5)
         Materials.text("STOP", in: ctx, center: CGPoint(x: 392, y: 44.5), size: 5.5, color: s.panelPrint, kern: 1.5)
     }
 
@@ -786,9 +786,9 @@ final class CDPlayerView: DeckView {
         let elapsed = stopped ? 0 : state.position
         let known = state.duration > 0
         let remaining = known ? max(0, state.duration - elapsed) : 0
-        let status: String = lidOpen ? "OUVERT" : !hasDisc ? "AUCUN DISQUE" : stopped ? "STOP" : state.playing ? "LECTURE" : "PAUSE"
+        let status: String = lidOpen ? "OUVERT" : !hasDisc ? String(localized: "AUCUN DISQUE") : stopped ? "STOP" : state.playing ? String(localized: "LECTURE") : String(localized: "PAUSE")
         let line = state.artist.isEmpty ? state.title : state.title + " — " + state.artist
-        let text = hasDisc ? DiscKit.marquee(line.uppercased(), width: 29, step: Motion.reduced ? 0 : ticks / 6) : "INSÉREZ UN DISQUE"
+        let text = hasDisc ? DiscKit.marquee(line.uppercased(), width: 29, step: Motion.reduced ? 0 : ticks / 6) : String(localized: "INSÉREZ UN DISQUE")
         let signature = "\(number)|\(DiscKit.timeString(elapsed))|\(DiscKit.timeString(remaining))|\(known)|\(status)|\(text)|\(Int(state.progress * 176))|\(state.finish.rawValue)|\(k)"
         guard signature != lcdSignature else { return }
         lcdSignature = signature
@@ -800,7 +800,7 @@ final class CDPlayerView: DeckView {
             DiscKit.leftText(ctx, "PLAGE", x: g.minX + 8, midY: g.maxY - 8, size: 6, color: faint, bold: true)
             DiscKit.segments(ctx, number > 0 && hasDisc ? String(format: "%02d", number) : "  ",
                              at: CGPoint(x: g.minX + 8, y: g.minY + 32), height: 22, ink: ink)
-            DiscKit.leftText(ctx, "ÉCOULÉ", x: g.minX + 48, midY: g.maxY - 8, size: 6, color: faint, bold: true)
+            DiscKit.leftText(ctx, String(localized: "ÉCOULÉ"), x: g.minX + 48, midY: g.maxY - 8, size: 6, color: faint, bold: true)
             DiscKit.segments(ctx, hasDisc ? DiscKit.timeString(elapsed) : "     ",
                              at: CGPoint(x: g.minX + 45, y: g.minY + 32), height: 22, ink: ink)
             DiscKit.leftText(ctx, "RESTE", x: g.minX + 128, midY: g.minY + 52, size: 6, color: faint, bold: true)
@@ -816,8 +816,8 @@ final class CDPlayerView: DeckView {
             }
             let statusX = g.maxX - 7 - CGFloat(status.count) * 3.95
             DiscKit.leftText(ctx, status, x: statusX, midY: g.maxY - 8, size: 6.5, color: ink, bold: true)
-            if status == "LECTURE" { DiscKit.glyph(ctx, .play, at: CGPoint(x: statusX - 6, y: g.maxY - 8), size: 5.5, color: ink) }
-            if status == "PAUSE" { DiscKit.glyph(ctx, .pause, at: CGPoint(x: statusX - 6, y: g.maxY - 8), size: 5.5, color: ink) }
+            if status == String(localized: "LECTURE") { DiscKit.glyph(ctx, .play, at: CGPoint(x: statusX - 6, y: g.maxY - 8), size: 5.5, color: ink) }
+            if status == String(localized: "PAUSE") { DiscKit.glyph(ctx, .pause, at: CGPoint(x: statusX - 6, y: g.maxY - 8), size: 5.5, color: ink) }
             // Reflet de la vitre.
             ctx.saveGState()
             ctx.addPath(Materials.roundedRect(g, 4))
@@ -989,8 +989,8 @@ final class CDPlayerView: DeckView {
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         (super.accessibilityCustomActions() ?? []) + [
-            NSAccessibilityCustomAction(name: "Arrêt") { [weak self] in self?.pressStop(); return true },
-            NSAccessibilityCustomAction(name: "Ouvrir ou fermer le couvercle") { [weak self] in self?.pressOpen(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Arrêt")) { [weak self] in self?.pressStop(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Ouvrir ou fermer le couvercle")) { [weak self] in self?.pressOpen(); return true },
         ]
     }
 }

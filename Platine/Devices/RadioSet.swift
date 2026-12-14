@@ -138,7 +138,7 @@ final class RadioSetView: DeckView {
         }
         drawDialFrame(ctx)
         label(ctx, "VOLUME", at: CGPoint(x: Layout.volume.x, y: 33))
-        label(ctx, "RECHERCHE", at: CGPoint(x: Layout.tuning.x, y: 33))
+        label(ctx, String(localized: "RECHERCHE"), at: CGPoint(x: Layout.tuning.x, y: 33))
     }
 
     private var engraving: CGColor {
@@ -489,7 +489,7 @@ final class RadioSetView: DeckView {
         let key = "\(state.title)|\(state.artist)|\(state.finish.rawValue)|\(state.playing)|\(bounds.width)"
         guard key != titleKey else { return }
         titleKey = key
-        var text = state.title.isEmpty ? "En attente d’un morceau" : state.title
+        var text = state.title.isEmpty ? String(localized: "En attente d’un morceau") : state.title
         if !state.artist.isEmpty, !state.title.isEmpty { text += "  ·  " + state.artist }
         let box = Layout.titleBox
         let font = NSFont(name: "Futura-Medium", size: 13) ?? .systemFont(ofSize: 13, weight: .semibold)

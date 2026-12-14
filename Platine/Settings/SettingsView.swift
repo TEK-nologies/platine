@@ -9,18 +9,18 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: return "Général"
-        case .permissions: return "Autorisations"
-        case .mac: return "Ce Mac"
-        case .island: return "Île"
-        case .lyrics: return "Paroles"
-        case .desktop: return "Bureau"
-        case .glow: return "Beat Glow"
-        case .lock: return "Écran verrouillé"
-        case .face: return "Face Unlock"
-        case .weather: return "Météo"
-        case .sounds: return "Sons du clavier"
-        case .diary: return "Journal d'écoute"
+        case .general: return String(localized: "Général")
+        case .permissions: return String(localized: "Autorisations")
+        case .mac: return String(localized: "Ce Mac")
+        case .island: return String(localized: "Île")
+        case .lyrics: return String(localized: "Paroles")
+        case .desktop: return String(localized: "Bureau")
+        case .glow: return String(localized: "Beat Glow")
+        case .lock: return String(localized: "Écran verrouillé")
+        case .face: return String(localized: "Face Unlock")
+        case .weather: return String(localized: "Météo")
+        case .sounds: return String(localized: "Sons du clavier")
+        case .diary: return String(localized: "Journal d'écoute")
         }
     }
 
@@ -86,7 +86,7 @@ private struct ScreenPicker: View {
 
     var body: some View {
         Picker(title, selection: $selection) {
-            Text("Automatique (écran avec encoche)").tag("")
+            Text(String(localized: "Automatique (écran avec encoche)")).tag("")
             ForEach(NSScreen.screens, id: \.localizedName) { s in
                 Text(s.localizedName).tag(s.localizedName)
             }
@@ -126,7 +126,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Ouvrir Platine à l'ouverture de session", isOn: $launchAtLogin)
+                Toggle(String(localized: "Ouvrir Platine à l'ouverture de session"), isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
                         do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() }
                         catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
@@ -135,12 +135,12 @@ private struct GeneralSettings: View {
                     ForEach(PreferredPlayer.allCases) { Text($0.label).tag($0) }
                 }
             }
-            Section("En ce moment") {
+            Section(String(localized: "En ce moment")) {
                 if let t = music.track {
                     LabeledContent("Morceau", value: "\(t.title) — \(t.artist)")
                     LabeledContent("Source", value: t.source.label)
                 } else {
-                    Text("Lancez un morceau dans Spotify ou Musique.").foregroundStyle(.secondary)
+                    Text(String(localized: "Lancez un morceau dans Spotify ou Musique.")).foregroundStyle(.secondary)
                 }
                 if let err = music.lastError {
                     Text(err).font(.caption).foregroundStyle(.orange)
@@ -149,47 +149,47 @@ private struct GeneralSettings: View {
                 }
             }
             Section {
-                Toggle("Suivre le vrai rythme de la musique", isOn: $prefs.useAudioCapture)
+                Toggle(String(localized: "Suivre le vrai rythme de la musique"), isOn: $prefs.useAudioCapture)
                 if prefs.useAudioCapture {
                     if audio.isCapturing {
                         Label("Écoute du son active", systemImage: "waveform").foregroundStyle(.green)
                     } else if let err = audio.captureError {
                         Text(err).font(.caption).foregroundStyle(.orange)
                     } else {
-                        Text("L'écoute démarre dès qu'un morceau joue.").font(.caption).foregroundStyle(.secondary)
+                        Text(String(localized: "L'écoute démarre dès qu'un morceau joue.")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             } header: {
                 Text("Rythme")
             } footer: {
-                Text("Platine écoute le son du Mac (sans l'enregistrer) pour animer le visualiseur, le Beat Glow et les fonds. macOS demande l'autorisation « Enregistrement audio » la première fois. Sans elle, un rythme simulé est utilisé.")
+                Text(String(localized: "Platine écoute le son du Mac (sans l'enregistrer) pour animer le visualiseur, le Beat Glow et les fonds. macOS demande l'autorisation « Enregistrement audio » la première fois. Sans elle, un rythme simulé est utilisé."))
             }
             Section {
-                Toggle("Vidéos YouTube du navigateur", isOn: $prefs.browserVideosEnabled)
+                Toggle(String(localized: "Vidéos YouTube du navigateur"), isOn: $prefs.browserVideosEnabled)
             } footer: {
-                Text("Quand ni Spotify ni Musique ne jouent, Platine affiche la vidéo YouTube ouverte dans Safari, Chrome, Arc, Brave ou Edge. Lecture/pause et suivant passent par les touches multimédia.")
+                Text(String(localized: "Quand ni Spotify ni Musique ne jouent, Platine affiche la vidéo YouTube ouverte dans Safari, Chrome, Arc, Brave ou Edge. Lecture/pause et suivant passent par les touches multimédia."))
             }
             Section {
-                Toggle("Sons de l'interface", isOn: $prefs.uiSoundsEnabled)
-                Button("Rouvrir l'assistant de bienvenue…") { (NSApp.delegate as? AppDelegate)?.openWelcome() }
+                Toggle(String(localized: "Sons de l'interface"), isOn: $prefs.uiSoundsEnabled)
+                Button(String(localized: "Rouvrir l'assistant de bienvenue…")) { (NSApp.delegate as? AppDelegate)?.openWelcome() }
             } footer: {
-                Text("Petits sons discrets : clic des boutons, ouverture de l'île, diamant qui se pose sur le disque. Les autorisations et l'état de ce Mac sont dans « Autorisations » et « Ce Mac ».")
+                Text(String(localized: "Petits sons discrets : clic des boutons, ouverture de l'île, diamant qui se pose sur le disque. Les autorisations et l'état de ce Mac sont dans « Autorisations » et « Ce Mac »."))
             }
             Section {
-                Toggle("Raccourcis clavier", isOn: $prefs.shortcutsEnabled)
-                LabeledContent("Ouvrir ou fermer l'île", value: "⌃⌥P")
+                Toggle(String(localized: "Raccourcis clavier"), isOn: $prefs.shortcutsEnabled)
+                LabeledContent(String(localized: "Ouvrir ou fermer l'île"), value: "⌃⌥P")
                 LabeledContent("Lecture / pause", value: "⌃⌥Espace")
-                LabeledContent("Paroles en grand (Scène)", value: "⌃⌥L")
-                Toggle("Publier le morceau en cours pour les scripts (JSON)", isOn: $prefs.exportNowPlaying)
+                LabeledContent(String(localized: "Paroles en grand (Scène)"), value: "⌃⌥L")
+                Toggle(String(localized: "Publier le morceau en cours pour les scripts (JSON)"), isOn: $prefs.exportNowPlaying)
                 if prefs.exportNowPlaying {
-                    Button("Afficher now-playing.json") {
+                    Button(String(localized: "Afficher now-playing.json")) {
                         NSWorkspace.shared.activateFileViewerSelecting([NowPlayingExport.fileURL])
                     }
                 }
             } header: {
-                Text("Clavier, Raccourcis et Siri")
+                Text(String(localized: "Clavier, Raccourcis et Siri"))
             } footer: {
-                Text("Dans l'app Raccourcis (et avec Siri ou Spotlight), Platine propose : lecture/pause, morceau suivant ou précédent, « Qu'est-ce qui passe ? », minuterie de sommeil, et la carte « J'écoute » à partager.")
+                Text(String(localized: "Dans l'app Raccourcis (et avec Siri ou Spotlight), Platine propose : lecture/pause, morceau suivant ou précédent, « Qu'est-ce qui passe ? », minuterie de sommeil, et la carte « J'écoute » à partager."))
             }
         }
         .formStyle(.grouped)
@@ -204,40 +204,40 @@ private struct IslandSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Afficher l'île", isOn: $prefs.islandEnabled)
-                ScreenPicker(title: "Écran", selection: $prefs.islandScreen)
-                Toggle("S'ouvre au survol (sinon au clic)", isOn: $prefs.islandExpandOnHover)
-                Toggle("Se cache quand rien ne joue", isOn: $prefs.islandHideWhenIdle)
+                Toggle(String(localized: "Afficher l'île"), isOn: $prefs.islandEnabled)
+                ScreenPicker(title: String(localized: "Écran"), selection: $prefs.islandScreen)
+                Toggle(String(localized: "S'ouvre au survol (sinon au clic)"), isOn: $prefs.islandExpandOnHover)
+                Toggle(String(localized: "Se cache quand rien ne joue"), isOn: $prefs.islandHideWhenIdle)
             }
             Section("Apparence") {
-                SliderRow(title: "Largeur ouverte", value: $prefs.islandWidth, range: 360...640, step: 10) { "\(Int($0)) pt" }
-                SliderRow(title: "Largeur des ailes", value: $prefs.islandWingWidth, range: 30...90, step: 2) { "\(Int($0)) pt" }
-                SliderRow(title: "Arrondi", value: $prefs.islandCornerRadius, range: 10...40, step: 1) { "\(Int($0))" }
-                Toggle("Couleur tirée de la pochette", isOn: $prefs.islandUseArtworkColor)
+                SliderRow(title: String(localized: "Largeur ouverte"), value: $prefs.islandWidth, range: 360...640, step: 10) { "\(Int($0)) pt" }
+                SliderRow(title: String(localized: "Largeur des ailes"), value: $prefs.islandWingWidth, range: 30...90, step: 2) { "\(Int($0)) pt" }
+                SliderRow(title: String(localized: "Arrondi"), value: $prefs.islandCornerRadius, range: 10...40, step: 1) { "\(Int($0))" }
+                Toggle(String(localized: "Couleur tirée de la pochette"), isOn: $prefs.islandUseArtworkColor)
                 if !prefs.islandUseArtworkColor {
                     ColorPicker("Couleur d'accent", selection: hexColorBinding($prefs.islandAccentHex), supportsOpacity: false)
                 }
             }
-            Section("Onglets de l'île ouverte") {
+            Section(String(localized: "Onglets de l'île ouverte")) {
                 Toggle("Agenda (Calendrier)", isOn: $prefs.calendarEnabled)
-                Toggle("Météo", isOn: $prefs.weatherEnabled)
+                Toggle(String(localized: "Météo"), isOn: $prefs.weatherEnabled)
                 Toggle("Minuteur", isOn: $prefs.timerEnabled)
-                Toggle("Étagère (glisser des fichiers, AirDrop)", isOn: $prefs.shelfEnabled)
-                Toggle("Miroir (caméra)", isOn: $prefs.mirrorEnabled)
+                Toggle(String(localized: "Étagère (glisser des fichiers, AirDrop)"), isOn: $prefs.shelfEnabled)
+                Toggle(String(localized: "Miroir (caméra)"), isOn: $prefs.mirrorEnabled)
             }
             Section {
-                Toggle("Aperçu du nouveau morceau", isOn: $prefs.islandPeekOnTrackChange)
-                Toggle("Volume et charge dans l'île", isOn: $prefs.islandSystemHUD)
-                Toggle("Retour haptique à l'ouverture (trackpad)", isOn: $prefs.islandHaptics)
+                Toggle(String(localized: "Aperçu du nouveau morceau"), isOn: $prefs.islandPeekOnTrackChange)
+                Toggle(String(localized: "Volume et charge dans l'île"), isOn: $prefs.islandSystemHUD)
+                Toggle(String(localized: "Retour haptique à l'ouverture (trackpad)"), isOn: $prefs.islandHaptics)
             } header: {
                 Text("Comportement")
             } footer: {
-                Text("Gestes sur l'île : glisser vers le bas pour l'ouvrir, vers le haut pour la fermer, sur le côté pour changer d'onglet. Cliquer sur le titre ou la pochette ouvre l'app qui joue.")
+                Text(String(localized: "Gestes sur l'île : glisser vers le bas pour l'ouvrir, vers le haut pour la fermer, sur le côté pour changer d'onglet. Cliquer sur le titre ou la pochette ouvre l'app qui joue."))
             }
             Section("Contenu") {
-                Toggle("Visualiseur dans l'aile droite", isOn: $prefs.islandShowVisualizer)
-                Toggle("Ligne de paroles quand l'île est ouverte", isOn: $prefs.islandShowLyricLine)
-                Toggle("AirPods à la connexion", isOn: $prefs.islandShowAirPods)
+                Toggle(String(localized: "Visualiseur dans l'aile droite"), isOn: $prefs.islandShowVisualizer)
+                Toggle(String(localized: "Ligne de paroles quand l'île est ouverte"), isOn: $prefs.islandShowLyricLine)
+                Toggle(String(localized: "AirPods à la connexion"), isOn: $prefs.islandShowAirPods)
             }
         }
         .formStyle(.grouped)
@@ -254,38 +254,38 @@ private struct LyricsSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Paroles", isOn: $prefs.lyricsEnabled)
+                Toggle(String(localized: "Paroles"), isOn: $prefs.lyricsEnabled)
                 Picker("Style", selection: $prefs.lyricsStyle) {
                     ForEach(LyricsStyle.allCases) { Text($0.label).tag($0) }
                 }
-                SliderRow(title: "Taille", value: $prefs.lyricsFontSize, range: 16...60, step: 1) { "\(Int($0)) pt" }
-                SliderRow(title: "Décalage", value: $prefs.lyricsOffsetMs, range: -2000...2000, step: 50) {
+                SliderRow(title: String(localized: "Taille"), value: $prefs.lyricsFontSize, range: 16...60, step: 1) { "\(Int($0)) pt" }
+                SliderRow(title: String(localized: "Décalage"), value: $prefs.lyricsOffsetMs, range: -2000...2000, step: 50) {
                     String(format: "%+.2f s", $0 / 1000)
                 }
-                Toggle("Caler automatiquement sur la voix", isOn: $prefs.lyricsAutoSync)
-                Toggle("Sur le bureau", isOn: $prefs.lyricsOnDesktop)
-                Toggle("Sur l'écran verrouillé", isOn: $prefs.lyricsOnLockScreen)
+                Toggle(String(localized: "Caler automatiquement sur la voix"), isOn: $prefs.lyricsAutoSync)
+                Toggle(String(localized: "Sur le bureau"), isOn: $prefs.lyricsOnDesktop)
+                Toggle(String(localized: "Sur l'écran verrouillé"), isOn: $prefs.lyricsOnLockScreen)
             } footer: {
-                Text("Paroles fournies par LRCLIB (lrclib.net), une bibliothèque publique. Le décalage avance ou retarde les paroles si elles ne tombent pas juste.\n\nCalage automatique : à la première écoute d'un morceau, Platine compare pendant 40 s l'énergie de la voix (des niveaux, jamais du son enregistré) aux débuts de mots prévus, et corrige le décalage s'il est sûr de lui. Il faut l'autorisation « Enregistrement audio ». Un réglage à la main dans l'île reste prioritaire.")
+                Text(String(localized: "Paroles fournies par LRCLIB (lrclib.net), une bibliothèque publique. Le décalage avance ou retarde les paroles si elles ne tombent pas juste.\n\nCalage automatique : à la première écoute d'un morceau, Platine compare pendant 40 s l'énergie de la voix (des niveaux, jamais du son enregistré) aux débuts de mots prévus, et corrige le décalage s'il est sûr de lui. Il faut l'autorisation « Enregistrement audio ». Un réglage à la main dans l'île reste prioritaire."))
             }
             Section {
-                Picker("Style de la Scène", selection: $prefs.stageStyle) {
+                Picker(String(localized: "Style de la Scène"), selection: $prefs.stageStyle) {
                     ForEach(StageStyle.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
                 }
-                Button("Ouvrir la Scène") { LyricsStageController.shared.open() }
+                Button(String(localized: "Ouvrir la Scène")) { LyricsStageController.shared.open() }
             } header: {
-                Text("Paroles en grand (Scène)")
+                Text(String(localized: "Paroles en grand (Scène)"))
             } footer: {
-                Text("Plein écran : défilement façon Musique d'Apple (cliquez une ligne pour y aller), constellations sur tout le morceau, ou karaoké géant qui bat au rythme. ⌃⌥L l'ouvre de n'importe où ; Échap la ferme, S change de style.")
+                Text(String(localized: "Plein écran : défilement façon Musique d'Apple (cliquez une ligne pour y aller), constellations sur tout le morceau, ou karaoké géant qui bat au rythme. ⌃⌥L l'ouvre de n'importe où ; Échap la ferme, S change de style."))
             }
-            Section("Aperçu") {
+            Section(String(localized: "Aperçu")) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14).fill(Color.black)
                     LyricsView(style: prefs.lyricsStyle, fontSize: min(prefs.lyricsFontSize, 34),
                                accent: Color(nsColor: music.accentColor))
                         .padding()
                     if store.status == .idle || store.status == .loading {
-                        Text(store.status == .loading ? "Recherche des paroles…" : "Lancez un morceau pour voir l'aperçu")
+                        Text(store.status == .loading ? String(localized: "Recherche des paroles…") : String(localized: "Lancez un morceau pour voir l'aperçu"))
                             .foregroundStyle(.white.opacity(0.5))
                     }
                 }
@@ -305,28 +305,28 @@ private struct DesktopSettings: View {
     private var help: String {
         switch prefs.desktopStyle {
         case .turntable:
-            return "Marche/arrêt ou levier : lecture et pause. Posez le bras sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause. Vous pouvez aussi tourner le disque à la main."
+            return String(localized: "Marche/arrêt ou levier : lecture et pause. Posez le bras sur le disque pour aller à ce moment du morceau, reposez-le sur son support pour mettre en pause. Vous pouvez aussi tourner le disque à la main.")
         case .cassette:
-            return "Touches à piano : lecture, pause, morceau précédent ou suivant, éjection. La molette « Niveau » règle le volume du Mac."
+            return String(localized: "Touches à piano : lecture, pause, morceau précédent ou suivant, éjection. La molette « Niveau » règle le volume du Mac.")
         case .reel:
-            return "Glissez une bobine en rond pour avancer (sens inverse des aiguilles) ou reculer. La vitesse 9,5 / 19 change seulement la rotation des bobines."
+            return String(localized: "Glissez une bobine en rond pour avancer (sens inverse des aiguilles) ou reculer. La vitesse 9,5 / 19 change seulement la rotation des bobines.")
         case .cd:
-            return "OPEN/CLOSE lève le couvercle ; couvercle levé, cliquez sur le disque pour le retourner. La barre de l'afficheur permet de se déplacer dans le morceau."
+            return String(localized: "OPEN/CLOSE lève le couvercle ; couvercle levé, cliquez sur le disque pour le retourner. La barre de l'afficheur permet de se déplacer dans le morceau.")
         case .portableCD:
-            return "Levier : précédent, lecture, suivant. Le loquet OPEN ouvre le couvercle, HOLD verrouille le levier."
+            return String(localized: "Levier : précédent, lecture, suivant. Le loquet OPEN ouvre le couvercle, HOLD verrouille le levier.")
         case .minidisc:
-            return "Touches ou télécommande pour piloter. La molette sur le côté avance dans le morceau, OPEN éjecte la cartouche."
+            return String(localized: "Touches ou télécommande pour piloter. La molette sur le côté avance dans le morceau, OPEN éjecte la cartouche.")
         case .wheel:
-            return "Glissez en cercle sur la molette pour avancer dans le morceau. MENU ouvre la liste des vues, HOLD verrouille tout."
+            return String(localized: "Glissez en cercle sur la molette pour avancer dans le morceau. MENU ouvre la liste des vues, HOLD verrouille tout.")
         case .stick:
-            return "Le pavé pilote la lecture, la touche VUE change de page. Cliquez sur le capuchon pour découvrir la prise."
+            return String(localized: "Le pavé pilote la lecture, la touche VUE change de page. Cliquez sur le capuchon pour découvrir la prise.")
         case .radio:
-            return "Faites glisser l'aiguille du cadran ou la molette RECHERCHE pour vous déplacer. La molette VOLUME règle le volume du Mac."
+            return String(localized: "Faites glisser l'aiguille du cadran ou la molette RECHERCHE pour vous déplacer. La molette VOLUME règle le volume du Mac.")
         case .jukebox:
-            return "Précédent, lecture, suivant : le bras va chercher un disque à chaque nouveau morceau. Les touches A à H et 1 à 8 sont décoratives."
-        case .sleeve: return "Cliquez sur la pochette pour mettre en pause."
-        case .aura, .scene: return "Ce fond remplit l'écran derrière vos fenêtres."
-        case .off: return "Aucun appareil sur le bureau."
+            return String(localized: "Précédent, lecture, suivant : le bras va chercher un disque à chaque nouveau morceau. Les touches A à H et 1 à 8 sont décoratives.")
+        case .sleeve: return String(localized: "Cliquez sur la pochette pour mettre en pause.")
+        case .aura, .scene: return String(localized: "Ce fond remplit l'écran derrière vos fenêtres.")
+        case .off: return String(localized: "Aucun appareil sur le bureau.")
         }
     }
 
@@ -341,34 +341,34 @@ private struct DesktopSettings: View {
                 }
             } footer: {
                 if prefs.desktopStyle.deviceClass != nil || prefs.desktopStyle == .turntable {
-                    Text(help + " Avec une vidéo dans le navigateur, on ne peut pas se déplacer dans le morceau.")
+                    Text(help + String(localized: " Avec une vidéo dans le navigateur, on ne peut pas se déplacer dans le morceau."))
                 } else {
                     Text(help)
                 }
             }
             Section {
-                Button("Ouvrir les réglages de concentration") {
+                Button(String(localized: "Ouvrir les réglages de concentration")) {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") {
                         NSWorkspace.shared.open(url)
                     }
                 }
             } header: {
-                Text("Une ambiance par mode de concentration")
+                Text(String(localized: "Une ambiance par mode de concentration"))
             } footer: {
-                Text("Choisissez un mode (Travail, Sommeil, Personnel…), puis « Filtres de concentration » › « Ajouter un filtre » › Platine. Vous y réglez l'appareil, sa finition et le fond d'écran. Quand le mode se termine, vos réglages habituels reviennent. Les modes activés sur votre iPhone suivent aussi, si « Partager entre les appareils » est activé.")
+                Text(String(localized: "Choisissez un mode (Travail, Sommeil, Personnel…), puis « Filtres de concentration » › « Ajouter un filtre » › Platine. Vous y réglez l'appareil, sa finition et le fond d'écran. Quand le mode se termine, vos réglages habituels reviennent. Les modes activés sur votre iPhone suivent aussi, si « Partager entre les appareils » est activé."))
             }
             Section("Disposition") {
-                ScreenPicker(title: "Écran", selection: $prefs.desktopScreen)
+                ScreenPicker(title: String(localized: "Écran"), selection: $prefs.desktopScreen)
                 Picker("Position", selection: $prefs.desktopPosition) {
                     ForEach(DesktopPosition.allCases) { Text($0.label).tag($0) }
                 }
-                SliderRow(title: "Taille", value: $prefs.desktopScale, range: 0.5...1.6) { "\(Int($0 * 100)) %" }
+                SliderRow(title: String(localized: "Taille"), value: $prefs.desktopScale, range: 0.5...1.6) { "\(Int($0 * 100)) %" }
                 if prefs.desktopStyle == .turntable || prefs.desktopStyle == .sleeve {
-                    SliderRow(title: "Vitesse du disque", value: $prefs.desktopSpinRPM, range: 10...78, step: 0.1) {
+                    SliderRow(title: String(localized: "Vitesse du disque"), value: $prefs.desktopSpinRPM, range: 10...78, step: 0.1) {
                         String(format: "%.1f tr/min", $0)
                     }
                 }
-                Toggle("Cacher quand la musique est en pause", isOn: $prefs.desktopHideWhenPaused)
+                Toggle(String(localized: "Cacher quand la musique est en pause"), isOn: $prefs.desktopHideWhenPaused)
             }
         }
         .formStyle(.grouped)
@@ -383,16 +383,16 @@ private struct GlowSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Beat Glow", isOn: $prefs.glowEnabled)
-                ScreenPicker(title: "Écran", selection: $prefs.glowScreen)
-                SliderRow(title: "Épaisseur", value: $prefs.glowThickness, range: 2...30, step: 1) { "\(Int($0)) pt" }
-                SliderRow(title: "Intensité", value: $prefs.glowIntensity, range: 0.1...1) { "\(Int($0 * 100)) %" }
-                Toggle("Couleurs de la pochette", isOn: $prefs.glowUseArtworkColor)
+                Toggle(String(localized: "Beat Glow"), isOn: $prefs.glowEnabled)
+                ScreenPicker(title: String(localized: "Écran"), selection: $prefs.glowScreen)
+                SliderRow(title: String(localized: "Épaisseur"), value: $prefs.glowThickness, range: 2...30, step: 1) { "\(Int($0)) pt" }
+                SliderRow(title: String(localized: "Intensité"), value: $prefs.glowIntensity, range: 0.1...1) { "\(Int($0 * 100)) %" }
+                Toggle(String(localized: "Couleurs de la pochette"), isOn: $prefs.glowUseArtworkColor)
                 if !prefs.glowUseArtworkColor {
                     ColorPicker("Couleur", selection: hexColorBinding($prefs.glowColorHex), supportsOpacity: false)
                 }
             } footer: {
-                Text("Une ligne de lumière fait le tour de l'écran, au rythme de la musique. Elle ne bloque jamais les clics.")
+                Text(String(localized: "Une ligne de lumière fait le tour de l'écran, au rythme de la musique. Elle ne bloque jamais les clics."))
             }
         }
         .formStyle(.grouped)
@@ -407,7 +407,7 @@ private struct LockSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Musique sur l'écran verrouillé", isOn: $prefs.lockEnabled)
+                Toggle(String(localized: "Musique sur l'écran verrouillé"), isOn: $prefs.lockEnabled)
                 Picker("Afficher", selection: $prefs.lockStyle) {
                     ForEach(LockStyle.allCases) { Text($0.label).tag($0) }
                 }
@@ -415,11 +415,11 @@ private struct LockSettings: View {
                     ForEach(LockCardPosition.allCases) { Text($0.label).tag($0) }
                 }
                 if prefs.lockStyle == .card {
-                    Toggle("Grande pochette", isOn: $prefs.lockLargeArtwork)
+                    Toggle(String(localized: "Grande pochette"), isOn: $prefs.lockLargeArtwork)
                 }
-                Toggle("Paroles", isOn: $prefs.lyricsOnLockScreen)
+                Toggle(String(localized: "Paroles"), isOn: $prefs.lyricsOnLockScreen)
             } footer: {
-                Text("macOS affiche déjà l'heure et son propre lecteur en haut de l'écran verrouillé, votre photo et le mot de passe en bas. Platine se place entre les deux et ne les recouvre jamais. « Paroles seulement » complète le lecteur d'Apple sans le doubler.\n\nExpérimental : macOS ne prévoit pas d'API pour l'écran verrouillé. Platine passe par un framework privé (SkyLight) ; si une mise à jour de macOS le bloque, rien n'apparaîtra.")
+                Text(String(localized: "macOS affiche déjà l'heure et son propre lecteur en haut de l'écran verrouillé, votre photo et le mot de passe en bas. Platine se place entre les deux et ne les recouvre jamais. « Paroles seulement » complète le lecteur d'Apple sans le doubler.\n\nExpérimental : macOS ne prévoit pas d'API pour l'écran verrouillé. Platine passe par un framework privé (SkyLight) ; si une mise à jour de macOS le bloque, rien n'apparaîtra."))
             }
         }
         .formStyle(.grouped)
@@ -469,10 +469,10 @@ private struct FaceSettings: View {
                 if unlocked {
                     Label("Réglages déverrouillés", systemImage: "lock.open.fill").foregroundStyle(.secondary)
                 } else {
-                    LabeledContent("Réglages protégés") {
-                        Button("Déverrouiller…", action: unlock)
+                    LabeledContent(String(localized: "Réglages protégés")) {
+                        Button(String(localized: "Déverrouiller…"), action: unlock)
                     }
-                    Text("Touch ID ou le mot de passe du Mac, pour enregistrer un visage, activer Face Unlock ou assouplir la reconnaissance.")
+                    Text(String(localized: "Touch ID ou le mot de passe du Mac, pour enregistrer un visage, activer Face Unlock ou assouplir la reconnaissance."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -482,17 +482,17 @@ private struct FaceSettings: View {
                 PermissionRow(kind: .camera)
             }
 
-            Section("2. Mot de passe de session") {
+            Section(String(localized: "2. Mot de passe de session")) {
                 if face.hasPassword {
-                    LabeledContent("Mot de passe") {
+                    LabeledContent(String(localized: "Mot de passe")) {
                         HStack {
                             Label("Vérifié, dans le Trousseau", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                             Button("Effacer", role: .destructive) { face.deletePassword() }
                         }
                     }
                 } else {
-                    LabeledContent("Mot de passe de ce Mac") {
-                        SecureField("", text: $password, prompt: Text("Celui de votre session"))
+                    LabeledContent(String(localized: "Mot de passe de ce Mac")) {
+                        SecureField("", text: $password, prompt: Text(String(localized: "Celui de votre session")))
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .frame(minWidth: 220, maxWidth: 280)
@@ -500,26 +500,26 @@ private struct FaceSettings: View {
                             .onSubmit(save)
                     }
                     HStack {
-                        Text("Vérifié par macOS avant d'être rangé dans le Trousseau.").font(.caption).foregroundStyle(.secondary)
+                        Text(String(localized: "Vérifié par macOS avant d'être rangé dans le Trousseau.")).font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Vérifier et enregistrer", action: save)
+                        Button(String(localized: "Vérifier et enregistrer"), action: save)
                             .buttonStyle(.borderedProminent)
                             .disabled(password.isEmpty)
                     }
                     if passwordError {
-                        Text("Ce n'est pas le mot de passe de cette session : rien n'a été enregistré.")
+                        Text(String(localized: "Ce n'est pas le mot de passe de cette session : rien n'a été enregistré."))
                             .font(.caption).foregroundStyle(.red)
                     }
                 }
             }
 
-            Section("3. Votre visage") {
+            Section(String(localized: "3. Votre visage")) {
                 HStack {
-                    Button(face.isEnrolled ? "Réenregistrer mon visage" : "Enregistrer mon visage") { face.startEnrollment() }
+                    Button(face.isEnrolled ? String(localized: "Réenregistrer mon visage") : String(localized: "Enregistrer mon visage")) { face.startEnrollment() }
                         .buttonStyle(.borderedProminent)
                         .disabled(!unlocked || face.phase == .enrolling)
                     if face.isEnrolled {
-                        Button(face.phase == .scanning && face.purpose == .test ? "Arrêter le test" : "Tester") {
+                        Button(face.phase == .scanning && face.purpose == .test ? String(localized: "Arrêter le test") : "Tester") {
                             if face.phase == .scanning { face.stop() } else { face.startScan(for: .test, timeout: 30) }
                         }
                         Button("Supprimer", role: .destructive) { face.deleteEnrollment() }
@@ -527,50 +527,50 @@ private struct FaceSettings: View {
                 }
                 if face.purpose == .test, face.phase == .scanning, let d = face.lastDistance, d.isFinite {
                     LabeledContent("Correspondance") {
-                        Text(Double(d) < prefs.faceThreshold ? "Reconnu ✓" : "Pas reconnu")
+                        Text(Double(d) < prefs.faceThreshold ? "Reconnu ✓" : String(localized: "Pas reconnu"))
                             .foregroundStyle(Double(d) < prefs.faceThreshold ? .green : .red)
                     }
-                    LabeledContent("Vivacité (clignement ou mouvement)") {
-                        Text(face.livenessOK ? "Vue ✓" : (prefs.faceRandomGesture ? face.hint : "Clignez des yeux…"))
+                    LabeledContent(String(localized: "Vivacité (clignement ou mouvement)")) {
+                        Text(face.livenessOK ? "Vue ✓" : (prefs.faceRandomGesture ? face.hint : String(localized: "Clignez des yeux…")))
                             .foregroundStyle(face.livenessOK ? .green : .secondary)
                     }
                 }
             }
 
             Section("Utilisation") {
-                Toggle("Déverrouiller le Mac en le regardant", isOn: $prefs.faceUnlockEnabled)
+                Toggle(String(localized: "Déverrouiller le Mac en le regardant"), isOn: $prefs.faceUnlockEnabled)
                     .disabled(!unlocked && !prefs.faceUnlockEnabled)   // désactiver reste toujours possible
                 if prefs.faceUnlockEnabled && !face.missingSteps.isEmpty {
-                    Label("Face Unlock ne peut pas démarrer : il manque \(face.missingSteps.joined(separator: ", ")).",
+                    Label(String(localized: "Face Unlock ne peut pas démarrer : il manque \(face.missingSteps.joined(separator: ", "))."),
                           systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 } else if prefs.faceUnlockEnabled {
                     HStack {
                         Label("Prêt", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         Spacer()
-                        Button("Verrouiller pour essayer") { LockScreenController.lockNow() }
+                        Button(String(localized: "Verrouiller pour essayer")) { LockScreenController.lockNow() }
                     }
                 }
-                Toggle("Exiger un clignement ou un mouvement de tête (anti-photo)", isOn: $prefs.faceRequireLiveness)
+                Toggle(String(localized: "Exiger un clignement ou un mouvement de tête (anti-photo)"), isOn: $prefs.faceRequireLiveness)
                     .disabled(!unlocked && prefs.faceRequireLiveness)
-                Toggle("Demander un geste tiré au sort (contre les vidéos)", isOn: $prefs.faceRandomGesture)
+                Toggle(String(localized: "Demander un geste tiré au sort (contre les vidéos)"), isOn: $prefs.faceRandomGesture)
                     .disabled(!unlocked && prefs.faceRandomGesture)
-                Text("Tourner la tête d'un côté ou cligner des yeux, selon le tirage. Essayez d'abord avec « Tester ». Après \(FaceUnlockService.maxFailures) échecs, il faut taper le mot de passe.")
+                Text(String(localized: "Tourner la tête d'un côté ou cligner des yeux, selon le tirage. Essayez d'abord avec « Tester ». Après \(FaceUnlockService.maxFailures) échecs, il faut taper le mot de passe."))
                     .font(.caption).foregroundStyle(.secondary)
-                Picker("Pendant le scan", selection: $prefs.faceUnlockMode) {
+                Picker(String(localized: "Pendant le scan"), selection: $prefs.faceUnlockMode) {
                     ForEach(FaceUnlockMode.allCases) { Text($0.label).tag($0) }
                 }
-                SliderRow(title: "Exigence", value: $prefs.faceThreshold, range: 0.2...1.0, step: 0.01) {
+                SliderRow(title: String(localized: "Exigence"), value: $prefs.faceThreshold, range: 0.2...1.0, step: 0.01) {
                     String(format: "%.2f", $0)
                 }
                 .disabled(!unlocked)
-                Text("Le seuil est réglé automatiquement à l'enregistrement. Plus bas = plus strict. Mac verrouillé, la caméra s'allume ; la reconnaissance démarre quand vous touchez le clavier, la souris ou le trackpad, quand l'écran se rallume, ou quand vous revenez devant le Mac. Jamais au moment même où vous verrouillez. Sans personne à reconnaître, la caméra s'éteint au bout d'une minute ; une touche ou la souris la rallume.")
+                Text(String(localized: "Le seuil est réglé automatiquement à l'enregistrement. Plus bas = plus strict. Mac verrouillé, la caméra s'allume ; la reconnaissance démarre quand vous touchez le clavier, la souris ou le trackpad, quand l'écran se rallume, ou quand vous revenez devant le Mac. Jamais au moment même où vous verrouillez. Sans personne à reconnaître, la caméra s'éteint au bout d'une minute ; une touche ou la souris la rallume."))
                     .font(.caption).foregroundStyle(.secondary)
             }
 
             Section {
                 Label {
-                    Text("Ce n'est pas Face ID : sans capteur infrarouge ni de profondeur, la sécurité est moindre (le contrôle anti-photo aide, sans être infaillible). Le mot de passe et l'empreinte du visage restent dans le Trousseau du Mac ; aucune image n'est enregistrée ni envoyée.")
+                    Text(String(localized: "Ce n'est pas Face ID : sans capteur infrarouge ni de profondeur, la sécurité est moindre (le contrôle anti-photo aide, sans être infaillible). Le mot de passe et l'empreinte du visage restent dans le Trousseau du Mac ; aucune image n'est enregistrée ni envoyée."))
                 } icon: {
                     Image(systemName: "exclamationmark.shield").foregroundStyle(.orange)
                 }
@@ -586,7 +586,7 @@ private struct FaceSettings: View {
 
     private func unlock() {
         LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                                   localizedReason: "modifier les réglages de Face Unlock") { success, _ in
+                                   localizedReason: String(localized: "modifier les réglages de Face Unlock")) { success, _ in
             DispatchQueue.main.async { if success { unlocked = true } }
         }
     }
@@ -599,12 +599,12 @@ private struct FaceSettings: View {
     private var statusText: String {
         switch face.phase {
         case .enrolling: return "Enregistrement…"
-        case .scanning: return "Recherche de votre visage…"
-        case .matched: return face.purpose == .enroll ? "Visage enregistré" : "Reconnu"
+        case .scanning: return String(localized: "Recherche de votre visage…")
+        case .matched: return face.purpose == .enroll ? String(localized: "Visage enregistré") : String(localized: "Reconnu")
         case .failed(let msg): return msg
         case .idle:
-            if face.isReady && accessibility { return prefs.faceUnlockEnabled ? "Face Unlock est prêt" : "Prêt — activez-le ci-dessous" }
-            return "Configurez Face Unlock en 3 étapes"
+            if face.isReady && accessibility { return prefs.faceUnlockEnabled ? String(localized: "Face Unlock est prêt") : String(localized: "Prêt — activez-le ci-dessous") }
+            return String(localized: "Configurez Face Unlock en 3 étapes")
         }
     }
 
@@ -613,10 +613,10 @@ private struct FaceSettings: View {
         case .enrolling, .scanning: return face.hint
         default:
             var missing: [String] = []
-            if !accessibility { missing.append("l'Accessibilité") }
-            if !face.hasPassword { missing.append("le mot de passe") }
-            if !face.isEnrolled { missing.append("votre visage") }
-            return missing.isEmpty ? "Regardez votre Mac pour le déverrouiller." : "Reste à faire : " + missing.joined(separator: ", ")
+            if !accessibility { missing.append(String(localized: "l'Accessibilité")) }
+            if !face.hasPassword { missing.append(String(localized: "le mot de passe")) }
+            if !face.isEnrolled { missing.append(String(localized: "votre visage")) }
+            return missing.isEmpty ? String(localized: "Regardez votre Mac pour le déverrouiller.") : String(localized: "Reste à faire : ") + missing.joined(separator: ", ")
         }
     }
 }
@@ -630,10 +630,10 @@ private struct WeatherSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Météo dans l'île", isOn: $prefs.weatherEnabled)
-                Toggle("Utiliser ma position", isOn: $prefs.weatherUseLocation)
-                TextField(prefs.weatherUseLocation ? "Ville (si la position est indisponible)" : "Ville", text: $prefs.weatherCity)
-                Picker("Unité", selection: $prefs.weatherCelsius) {
+                Toggle(String(localized: "Météo dans l'île"), isOn: $prefs.weatherEnabled)
+                Toggle(String(localized: "Utiliser ma position"), isOn: $prefs.weatherUseLocation)
+                TextField(prefs.weatherUseLocation ? String(localized: "Ville (si la position est indisponible)") : "Ville", text: $prefs.weatherCity)
+                Picker(String(localized: "Unité"), selection: $prefs.weatherCelsius) {
                     Text("°C").tag(true)
                     Text("°F").tag(false)
                 }
@@ -644,7 +644,7 @@ private struct WeatherSettings: View {
                 }
                 Button("Actualiser") { weather.refresh() }
             } footer: {
-                Text("Données Open-Meteo, sans compte ni clé. Seule la position approximative (ou le nom de la ville) est envoyée.")
+                Text(String(localized: "Données Open-Meteo, sans compte ni clé. Seule la position approximative (ou le nom de la ville) est envoyée."))
             }
         }
         .formStyle(.grouped)
@@ -665,9 +665,9 @@ private struct SoundSettings: View {
                     ForEach(KeySoundProfile.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                SliderRow(title: "Volume", value: $prefs.keySoundVolume, range: 0...1) { "\(Int($0 * 100)) %" }
+                SliderRow(title: String(localized: "Volume"), value: $prefs.keySoundVolume, range: 0...1) { "\(Int($0 * 100)) %" }
             } footer: {
-                Text("Pour entendre les touches dans toutes les apps, Platine a besoin de l'autorisation Accessibilité.")
+                Text(String(localized: "Pour entendre les touches dans toutes les apps, Platine a besoin de l'autorisation Accessibilité."))
             }
             Section("Essayez") {
                 HStack(spacing: 16) {
@@ -677,10 +677,10 @@ private struct SoundSettings: View {
                     }
                     VStack(alignment: .leading) {
                         Text("\(keys.wordsPerMinute)").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
-                        Text("mots par minute").foregroundStyle(.secondary)
+                        Text(String(localized: "mots par minute")).foregroundStyle(.secondary)
                     }
                 }
-                TextField("Tapez ici pour entendre les touches", text: $testText, axis: .vertical)
+                TextField(String(localized: "Tapez ici pour entendre les touches"), text: $testText, axis: .vertical)
                     .lineLimit(3...6)
             }
         }
@@ -698,18 +698,18 @@ private struct DiarySettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Tenir un journal d'écoute", isOn: $prefs.diaryEnabled)
-                LabeledContent("Morceaux notés", value: "\(diary.entries.count)")
+                Toggle(String(localized: "Tenir un journal d'écoute"), isOn: $prefs.diaryEnabled)
+                LabeledContent(String(localized: "Morceaux notés"), value: "\(diary.entries.count)")
                 HStack {
-                    Button("Ouvrir le journal") { (NSApp.delegate as? AppDelegate)?.openDiary() }
-                    Button("Tout effacer", role: .destructive) { confirmClear = true }
+                    Button(String(localized: "Ouvrir le journal")) { (NSApp.delegate as? AppDelegate)?.openDiary() }
+                    Button(String(localized: "Tout effacer"), role: .destructive) { confirmClear = true }
                 }
             } footer: {
-                Text("Le journal reste sur ce Mac, dans le dossier Application Support de Platine.")
+                Text(String(localized: "Le journal reste sur ce Mac, dans le dossier Application Support de Platine."))
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("Effacer tout le journal d'écoute ?", isPresented: $confirmClear) {
+        .confirmationDialog(String(localized: "Effacer tout le journal d'écoute ?"), isPresented: $confirmClear) {
             Button("Effacer", role: .destructive) { diary.clear() }
         }
     }

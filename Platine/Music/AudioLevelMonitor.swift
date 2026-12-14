@@ -119,7 +119,7 @@ final class AudioLevelMonitor: ObservableObject {
         // on le dit au lieu d'attendre en silence ; le rythme simulé prend le relais en attendant.
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             guard let self, self.wantsCapture, !self.isCapturing else { return }
-            self.captureError = "macOS n'a pas encore autorisé l'écoute du son. Acceptez la demande « Enregistrement audio » si elle est affichée ; sinon redémarrer le Mac débloque souvent les autorisations."
+            self.captureError = String(localized: "macOS n'a pas encore autorisé l'écoute du son. Acceptez la demande « Enregistrement audio » si elle est affichée ; sinon redémarrer le Mac débloque souvent les autorisations.")
             Diagnostics.log("Capture audio : en attente de l'autorisation de macOS", key: "capture")
         }
         controlQueue.async { [weak self] in

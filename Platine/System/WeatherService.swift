@@ -51,7 +51,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last else { return }
         lastLocation = loc
-        fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: placeName ?? "Ici")
+        fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: placeName ?? String(localized: "Ici"))
         geocoder.reverseGeocodeLocation(loc) { [weak self] marks, _ in
             guard let self, let m = marks?.first, let name = m.locality ?? m.subAdministrativeArea ?? m.name else { return }
             DispatchQueue.main.async {
@@ -87,7 +87,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                 break
             default:
                 if let loc = lastLocation, Date().timeIntervalSince(loc.timestamp) < 3600 {
-                    fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: placeName ?? "Ici")
+                    fetch(latitude: loc.coordinate.latitude, longitude: loc.coordinate.longitude, name: placeName ?? String(localized: "Ici"))
                 } else {
                     locationManager.requestLocation()
                 }
@@ -99,7 +99,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
 
     private func refreshFromCity() {
         let city = Prefs.shared.weatherCity.trimmingCharacters(in: .whitespaces)
-        guard !city.isEmpty else { error = "Choisissez une ville dans les réglages"; return }
+        guard !city.isEmpty else { error = String(localized: "Choisissez une ville dans les réglages"); return }
         Task {
             var geo = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
             geo.queryItems = [.init(name: "name", value: city), .init(name: "count", value: "1"), .init(name: "language", value: "fr")]
@@ -107,7 +107,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                   let gJSON = try? JSONSerialization.jsonObject(with: gData) as? [String: Any],
                   let place = (gJSON["results"] as? [[String: Any]])?.first,
                   let lat = place["latitude"] as? Double, let lon = place["longitude"] as? Double else {
-                await MainActor.run { self.error = "Ville introuvable : \(city)" }
+                await MainActor.run { self.error = String(localized: "Ville introuvable : \(city)") }
                 return
             }
             await MainActor.run { self.fetch(latitude: lat, longitude: lon, name: place["name"] as? String ?? city) }
@@ -156,7 +156,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
                 }
             } catch {
                 Diagnostics.log("Météo indisponible : \(error.localizedDescription)", key: "weather")
-                await MainActor.run { self.error = "Météo indisponible" }
+                await MainActor.run { self.error = String(localized: "Météo indisponible") }
             }
         }
     }
@@ -178,16 +178,16 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
 
     static func label(for code: Int) -> String {
         switch code {
-        case 0: return "Ciel dégagé"
-        case 1: return "Plutôt dégagé"
-        case 2: return "Partiellement nuageux"
-        case 3: return "Couvert"
-        case 45, 48: return "Brouillard"
-        case 51, 53, 55, 56, 57: return "Bruine"
-        case 61, 63, 65, 66, 67: return "Pluie"
-        case 80, 81, 82: return "Averses"
-        case 71, 73, 75, 77, 85, 86: return "Neige"
-        case 95, 96, 99: return "Orage"
+        case 0: return String(localized: "Ciel dégagé")
+        case 1: return String(localized: "Plutôt dégagé")
+        case 2: return String(localized: "Partiellement nuageux")
+        case 3: return String(localized: "Couvert")
+        case 45, 48: return String(localized: "Brouillard")
+        case 51, 53, 55, 56, 57: return String(localized: "Bruine")
+        case 61, 63, 65, 66, 67: return String(localized: "Pluie")
+        case 80, 81, 82: return String(localized: "Averses")
+        case 71, 73, 75, 77, 85, 86: return String(localized: "Neige")
+        case 95, 96, 99: return String(localized: "Orage")
         default: return "—"
         }
     }

@@ -350,7 +350,7 @@ final class JukeboxView: DeckView {
         ctx.stroke(main.insetBy(dx: 2.2, dy: 2.2))
         let ink = Materials.gray(0.09)
         let width = main.width - 14
-        let title = state.title.isEmpty ? "Choisissez un disque" : state.title
+        let title = state.title.isEmpty ? String(localized: "Choisissez un disque") : state.title
         ctx.setFillColor(red)
         ctx.fill(CGRect(x: main.midX - 20, y: main.maxY - 15, width: 40, height: 12.5))
         Materials.text(state.title.isEmpty ? "– –" : "\(letters[code.letter])–\(code.number + 1)", in: ctx,
@@ -401,7 +401,7 @@ final class JukeboxView: DeckView {
         ctx.fill(CGRect(x: cap.minX, y: cap.maxY - 6, width: cap.width, height: 3))
         ctx.restoreGState()
         let ink = red ? Materials.rgb(1, 0.96, 0.86) : Materials.gray(0.12)
-        let text = index == 0 ? "PRÉCÉDENT" : index == 2 ? "SUIVANT" : playing ? "PAUSE" : "LECTURE"
+        let text = index == 0 ? String(localized: "PRÉCÉDENT") : index == 2 ? String(localized: "SUIVANT") : playing ? String(localized: "PAUSE") : String(localized: "LECTURE")
         let name = index == 0 ? "backward.end.fill" : index == 2 ? "forward.end.fill" : playing ? "pause.fill" : "play.fill"
         symbol(ctx, name, center: CGPoint(x: cap.midX, y: cap.midY + 5), height: 9, color: ink)
         Materials.text(text, in: ctx, center: CGPoint(x: cap.midX, y: cap.minY + 8), size: 7.5, color: ink,

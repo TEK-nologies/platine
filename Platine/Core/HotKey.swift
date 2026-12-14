@@ -41,7 +41,7 @@ final class HotKeys {
             refs.append(ref)
             actions[id] = action
         } else {
-            Diagnostics.log("Raccourci \(id) déjà pris par une autre app (\(status))")
+            Diagnostics.log(String(localized: "Raccourci \(id) déjà pris par une autre app (\(status))"))
         }
     }
 }

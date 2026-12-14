@@ -376,7 +376,7 @@ final class PortableCDView: DeckView {
         Materials.text("PLATINE", in: ctx, center: CGPoint(x: c.x, y: c.y + (R + w + 8) / 2 - 1), size: 17, weight: .heavy,
                        color: s.ink, kern: 6)
         // Inscription cintrée : elle suit le bord du couvercle.
-        DiscKit.curvedText(ctx, "BALADEUR CD  ·  ANTI-CHOC 40 s", center: c, radius: (R + w + 8) / 2, size: 8, color: s.ink)
+        DiscKit.curvedText(ctx, String(localized: "BALADEUR CD  ·  ANTI-CHOC 40 s"), center: c, radius: (R + w + 8) / 2, size: 8, color: s.ink)
     }
 
     private func drawRaisedLid(_ ctx: CGContext, in r: CGRect) {
@@ -420,8 +420,8 @@ final class PortableCDView: DeckView {
         let number = DiscTrackCounter.shared.observe(title: state.title, artist: state.artist, now: now)
         let flashing = now < holdFlashUntil
         let line = state.artist.isEmpty ? state.title : state.title + " — " + state.artist
-        let text = flashing ? "HOLD : VERROUILLÉ" : lidOpen ? "COUVERCLE OUVERT"
-            : hasDisc ? DiscKit.marquee(line.uppercased(), width: 21, step: Motion.reduced ? 0 : ticks / 6) : "PAS DE DISQUE"
+        let text = flashing ? String(localized: "HOLD : VERROUILLÉ") : lidOpen ? String(localized: "COUVERCLE OUVERT")
+            : hasDisc ? DiscKit.marquee(line.uppercased(), width: 21, step: Motion.reduced ? 0 : ticks / 6) : String(localized: "PAS DE DISQUE")
         let signature = "\(number)|\(DiscKit.timeString(state.position))|\(text)|\(state.playing)|\(held)|\(Int(state.progress * 108))|\(state.duration > 0)|\(state.finish.rawValue)|\(k)"
         guard signature != lcdSignature else { return }
         lcdSignature = signature
@@ -579,11 +579,11 @@ final class PortableCDView: DeckView {
     }
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        [("Lecture ou pause", Action.playPause), ("Suivant", .next), ("Précédent", .previous)].map { name, action in
+        [(String(localized: "Lecture ou pause"), Action.playPause), ("Suivant", .next), (String(localized: "Précédent"), .previous)].map { name, action in
             NSAccessibilityCustomAction(name: name) { [weak self] in self?.pressLever(action); return true }
         } + [
-            NSAccessibilityCustomAction(name: "Ouvrir ou fermer le couvercle") { [weak self] in self?.pressOpen(); return true },
-            NSAccessibilityCustomAction(name: "Verrou HOLD") { [weak self] in self?.toggleHold(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Ouvrir ou fermer le couvercle")) { [weak self] in self?.pressOpen(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Verrou HOLD")) { [weak self] in self?.toggleHold(); return true },
         ]
     }
 }

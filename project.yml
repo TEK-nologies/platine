@@ -25,7 +25,7 @@ targets:
       properties:
         CFBundleDisplayName: Platine
         CFBundleDevelopmentRegion: fr
-        CFBundleLocalizations: [fr]
+        CFBundleLocalizations: [fr, en]
         CFBundleShortVersionString: "1.3"
         CFBundleVersion: "4"
         LSUIElement: true
@@ -90,6 +90,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      language: fr   # les essais comparent les textes français, quelle que soit la langue du Mac
+      region: FR
       targets: [PlatineTests]
     archive:
       config: Release

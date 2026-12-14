@@ -65,7 +65,7 @@ final class CalendarService: ObservableObject {
             .sorted { ($0.isAllDay ? 0 : 1, $0.startDate) < ($1.isAllDay ? 0 : 1, $1.startDate) }
             .prefix(4)
         items = events.map {
-            Item(id: $0.eventIdentifier ?? UUID().uuidString, title: $0.title ?? "Sans titre",
+            Item(id: $0.eventIdentifier ?? UUID().uuidString, title: $0.title ?? String(localized: "Sans titre"),
                  start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay,
                  color: $0.calendar?.color ?? .systemBlue)
         }

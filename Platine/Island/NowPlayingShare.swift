@@ -13,7 +13,7 @@ struct NowPlayingShareItem: Transferable {
         DataRepresentation(exportedContentType: .png) { item in
             await MainActor.run { item.png() } ?? Data()
         }
-        .suggestedFileName("J'écoute.png")
+        .suggestedFileName(String(localized: "J'écoute.png"))
     }
 
     @MainActor func png() -> Data? {
@@ -41,7 +41,7 @@ struct NowPlayingCard: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "record.circle.fill")
-                Text("J'écoute · Platine")
+                Text(String(localized: "J'écoute · Platine"))
             }
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(.white.opacity(0.55))

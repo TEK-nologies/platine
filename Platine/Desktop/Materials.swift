@@ -7,10 +7,10 @@ enum DeviceFinish: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .satin: return "Noir satiné"
+        case .satin: return String(localized: "Noir satiné")
         case .walnut: return "Noyer"
-        case .aluminium: return "Aluminium brossé"
-        case .ivory: return "Ivoire laqué"
+        case .aluminium: return String(localized: "Aluminium brossé")
+        case .ivory: return String(localized: "Ivoire laqué")
         }
     }
     /// Sur un fond clair, les inscriptions doivent être sombres.

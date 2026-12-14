@@ -73,7 +73,7 @@ final class LockScreenController: ObservableObject {
         Diagnostics.log("Session verrouillée — SkyLight disponible=\(SkyLightBridge.shared.isAvailable)")
         // Empêcher macOS de mettre Platine en veille (App Nap) tant que l'écran est verrouillé.
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
-                                                         reason: "Lecteur sur l'écran verrouillé")
+                                                         reason: String(localized: "Lecteur sur l'écran verrouillé"))
         now = Date()
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.now = Date() }
         RunLoop.main.add(t, forMode: .common)

@@ -72,9 +72,9 @@ struct DiaryView: View {
             let top = diary.topArtists(days: 7)
             if !top.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Cette semaine").font(.headline)
+                    Text(String(localized: "Cette semaine")).font(.headline)
                     ForEach(top, id: \.0) { artist, count in
-                        HStack { Text(artist); Spacer(); Text("\(count) écoute\(count > 1 ? "s" : "")").foregroundStyle(.secondary) }
+                        HStack { Text(artist); Spacer(); Text(String(localized: "\(count) écoute\(count > 1 ? "s" : "")")).foregroundStyle(.secondary) }
                     }
                 }
                 .padding()
@@ -82,7 +82,7 @@ struct DiaryView: View {
             }
             if diary.entries.isEmpty {
                 ContentUnavailableView("Journal vide", systemImage: "record.circle",
-                                       description: Text("Les morceaux écoutés au moins 30 secondes apparaîtront ici."))
+                                       description: Text(String(localized: "Les morceaux écoutés au moins 30 secondes apparaîtront ici.")))
             } else {
                 List {
                     ForEach(grouped, id: \.0) { day, items in

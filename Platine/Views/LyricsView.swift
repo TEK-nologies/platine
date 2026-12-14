@@ -30,9 +30,9 @@ struct LyricsView: View {
             case .instrumental where showStatus:
                 status("♪ Instrumental")
             case .plain where showStatus:
-                status("Paroles non synchronisées pour ce morceau")
+                status(String(localized: "Paroles non synchronisées pour ce morceau"))
             case .notFound where showStatus:
-                status("Pas de paroles pour ce morceau")
+                status(String(localized: "Pas de paroles pour ce morceau"))
             default:
                 EmptyView()
             }

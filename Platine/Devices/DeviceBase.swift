@@ -181,7 +181,7 @@ class DeckView: NSView {
         state.title.isEmpty ? "Lecteur" : "Lecteur : \(state.title), \(state.artist)"
     }
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        [("Lecture ou pause", Action.playPause), ("Suivant", .next), ("Précédent", .previous)].map { name, action in
+        [(String(localized: "Lecture ou pause"), Action.playPause), ("Suivant", .next), (String(localized: "Précédent"), .previous)].map { name, action in
             NSAccessibilityCustomAction(name: name) { [weak self] in self?.onAction?(action); return true }
         }
     }

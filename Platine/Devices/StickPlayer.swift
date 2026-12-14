@@ -356,7 +356,7 @@ final class StickPlayerView: DeckView {
         let ink = PocketKit.color(s.ink)
         PocketKit.solid(ctx, PocketKit.icon(.previous, center: CGPoint(x: c.x - 32, y: c.y), size: 9), ink)
         PocketKit.solid(ctx, PocketKit.icon(.next, center: CGPoint(x: c.x + 32, y: c.y), size: 9), ink)
-        PocketKit.text("VUE", in: ctx, CGRect(x: c.x - 20, y: c.y + 25, width: 40, height: 12),
+        PocketKit.text(String(localized: "VUE"), in: ctx, CGRect(x: c.x - 20, y: c.y + 25, width: 40, height: 12),
                        font: PocketKit.font("DINAlternate-Bold", 9), color: ink, align: .center, kern: 1)
         // Retour au début : flèche en boucle.
         let loop = CGPoint(x: c.x, y: c.y - 31)
@@ -471,7 +471,7 @@ final class StickPlayerView: DeckView {
         d.art(["##########.", "#........#.", "#........###", "#........###", "#........#.", "##########."], at: 84, 0)
         d.fill(86, 2, max(1, Int((6 * battery).rounded())), 2)
 
-        let title = state.title.isEmpty ? "AUCUN MORCEAU" : state.title
+        let title = state.title.isEmpty ? String(localized: "AUCUN MORCEAU") : state.title
         let motion = Motion.reduced ? 0 : step
         // La page du temps n'a pas de titre : les grands chiffres prennent la place.
         if page != .time { d.marquee(title, y: 10, clip: 0..<Self.columns, step: motion) }
@@ -484,7 +484,7 @@ final class StickPlayerView: DeckView {
             drawBars(&d, top: 19, height: 18)
         case .time:
             d.text(elapsed, x: (Self.columns - PocketDots.width(elapsed) * 2) / 2, y: 12, zoom: 2)
-            let rest = known ? "-" + PocketKit.time(state.duration - live) : "DUREE INCONNUE"
+            let rest = known ? "-" + PocketKit.time(state.duration - live) : String(localized: "DUREE INCONNUE")
             d.text(rest, x: (Self.columns - PocketDots.width(rest)) / 2, y: 28)
         }
         // Avancement, sur la dernière ligne.
@@ -631,8 +631,8 @@ final class StickPlayerView: DeckView {
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         (super.accessibilityCustomActions() ?? []) + [
-            NSAccessibilityCustomAction(name: "Revenir au début") { [weak self] in self?.seek(0); return true },
-            NSAccessibilityCustomAction(name: "Changer de vue") { [weak self] in self?.cyclePage(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Revenir au début")) { [weak self] in self?.seek(0); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Changer de vue")) { [weak self] in self?.cyclePage(); return true },
         ]
     }
 }

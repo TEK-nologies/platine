@@ -82,13 +82,13 @@ struct WelcomeView: View {
                 .resizable()
                 .frame(width: 112, height: 112)
                 .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
-            Text("Bienvenue dans Platine").font(.system(size: 30, weight: .bold))
-            Text("Votre musique dans l'encoche, sur le bureau et sur l'écran verrouillé.")
+            Text(String(localized: "Bienvenue dans Platine")).font(.system(size: 30, weight: .bold))
+            Text(String(localized: "Votre musique dans l'encoche, sur le bureau et sur l'écran verrouillé."))
                 .font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 14) {
-                feature("menubar.rectangle", .pink, "L'île", "Le morceau en cours dans l'encoche, qui s'ouvre au survol : commandes, paroles, minuteur, météo, AirDrop.")
-                feature("record.circle.fill", .orange, "Une vraie platine", "Sur le bureau, un tourne-disque à courroie qui suit la lecture. Posez le bras ou faites tourner le disque à la souris.")
-                feature("quote.bubble.fill", .purple, "Les paroles en direct", "Synchronisées, en karaoké mot à mot, sur le bureau et l'écran verrouillé.")
+                feature("menubar.rectangle", .pink, String(localized: "L'île"), String(localized: "Le morceau en cours dans l'encoche, qui s'ouvre au survol : commandes, paroles, minuteur, météo, AirDrop."))
+                feature("record.circle.fill", .orange, String(localized: "Une vraie platine"), String(localized: "Sur le bureau, un tourne-disque à courroie qui suit la lecture. Posez le bras ou faites tourner le disque à la souris."))
+                feature("quote.bubble.fill", .purple, String(localized: "Les paroles en direct"), String(localized: "Synchronisées, en karaoké mot à mot, sur le bureau et l'écran verrouillé."))
             }
             .padding(.top, 8)
             .frame(maxWidth: 470)
@@ -99,24 +99,24 @@ struct WelcomeView: View {
 
     private var thisMac: some View {
         VStack(alignment: .leading, spacing: 18) {
-            pageTitle("Votre Mac", "Platine s'adapte à ce qu'il trouve. Rien de tout ça ne quitte votre Mac.")
+            pageTitle(String(localized: "Votre Mac"), String(localized: "Platine s'adapte à ce qu'il trouve. Rien de tout ça ne quitte votre Mac."))
             GroupBox { MacHeader(info: info).padding(.horizontal, 6) }
             VStack(alignment: .leading, spacing: 12) {
                 adapt(info.hasNotch ? "checkmark.circle.fill" : "info.circle.fill", info.hasNotch ? .green : .blue,
-                      info.hasNotch ? "Écran avec encoche : l'île s'y loge, comme sur iPhone."
-                                    : "Pas d'encoche : l'île s'affiche en haut de l'écran, en pastille noire. Tout fonctionne pareil.")
+                      info.hasNotch ? String(localized: "Écran avec encoche : l'île s'y loge, comme sur iPhone.")
+                                    : String(localized: "Pas d'encoche : l'île s'affiche en haut de l'écran, en pastille noire. Tout fonctionne pareil."))
                 adapt(info.displays.count > 1 ? "display.2" : "display", .secondary,
-                      info.displays.count > 1 ? "\(info.displays.count) écrans : choisissez lequel accueille l'île et la platine dans les réglages."
-                                              : "Un écran : \(info.displays.first?.name ?? "écran principal").")
+                      info.displays.count > 1 ? String(localized: "\(info.displays.count) écrans : choisissez lequel accueille l'île et la platine dans les réglages.")
+                                              : String(localized: "Un écran : \(info.displays.first?.name ?? "écran principal")."))
                 adapt(info.cameras.isEmpty ? "video.slash.fill" : "web.camera.fill", info.cameras.isEmpty ? .orange : .green,
-                      info.cameras.isEmpty ? "Aucune caméra : Face Unlock et le miroir resteront cachés tant qu'aucune webcam n'est branchée."
-                                           : "Caméra : \(info.cameras.map(\.name).joined(separator: ", ")).")
+                      info.cameras.isEmpty ? String(localized: "Aucune caméra : Face Unlock et le miroir resteront cachés tant qu'aucune webcam n'est branchée.")
+                                           : String(localized: "Caméra : \(info.cameras.map(\.name).joined(separator: ", "))."))
                 if info.touchID {
-                    adapt("touchid", .pink, "Touch ID détecté : plus sûr que Face Unlock pour déverrouiller.")
+                    adapt("touchid", .pink, String(localized: "Touch ID détecté : plus sûr que Face Unlock pour déverrouiller."))
                 }
                 let players = info.players.filter(\.installed).map(\.name)
                 adapt(players.isEmpty ? "exclamationmark.triangle.fill" : "music.note", players.isEmpty ? .orange : .green,
-                      players.isEmpty ? "Aucun lecteur trouvé : installez Spotify ou utilisez Musique."
+                      players.isEmpty ? String(localized: "Aucun lecteur trouvé : installez Spotify ou utilisez Musique.")
                                       : "Lecteurs : \(players.joined(separator: ", ")).")
             }
             Spacer()
@@ -126,12 +126,12 @@ struct WelcomeView: View {
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 14) {
-            pageTitle("Autorisations", "Accordez seulement ce que vous utilisez. Tout reste modifiable dans Réglages › Autorisations.")
+            pageTitle(String(localized: "Autorisations"), String(localized: "Accordez seulement ce que vous utilisez. Tout reste modifiable dans Réglages › Autorisations."))
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("POUR LA MUSIQUE").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(String(localized: "POUR LA MUSIQUE")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     ForEach(Permissions.Kind.allCases.filter(\.essential)) { PermissionRow(kind: $0) }
-                    Text("SELON LES FONCTIONS").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
+                    Text(String(localized: "SELON LES FONCTIONS")).font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8)
                     ForEach(Permissions.Kind.allCases.filter { !$0.essential }) { PermissionRow(kind: $0) }
                 }
                 .padding(.trailing, 6)
@@ -142,16 +142,16 @@ struct WelcomeView: View {
 
     private var choices: some View {
         VStack(alignment: .leading, spacing: 16) {
-            pageTitle("Vos réglages", "Choisissez ce que Platine affiche. Vous pourrez tout changer ensuite.")
+            pageTitle(String(localized: "Vos réglages"), String(localized: "Choisissez ce que Platine affiche. Vous pourrez tout changer ensuite."))
             Form {
-                Toggle("L'île dans l'encoche", isOn: $prefs.islandEnabled)
-                Picker("Sur le bureau", selection: $prefs.desktopStyle) {
+                Toggle(String(localized: "L'île dans l'encoche"), isOn: $prefs.islandEnabled)
+                Picker(String(localized: "Sur le bureau"), selection: $prefs.desktopStyle) {
                     ForEach(DesktopStyle.allCases) { Text($0.label).tag($0) }
                 }
-                Toggle("Paroles sur le bureau", isOn: $prefs.lyricsOnDesktop)
-                Toggle("Lecteur sur l'écran verrouillé", isOn: $prefs.lockEnabled)
-                Toggle("Contour lumineux au rythme (Beat Glow)", isOn: $prefs.glowEnabled)
-                Toggle("Sons de l'interface", isOn: $prefs.uiSoundsEnabled)
+                Toggle(String(localized: "Paroles sur le bureau"), isOn: $prefs.lyricsOnDesktop)
+                Toggle(String(localized: "Lecteur sur l'écran verrouillé"), isOn: $prefs.lockEnabled)
+                Toggle(String(localized: "Contour lumineux au rythme (Beat Glow)"), isOn: $prefs.glowEnabled)
+                Toggle(String(localized: "Sons de l'interface"), isOn: $prefs.uiSoundsEnabled)
             }
             .formStyle(.grouped)
             .scrollDisabled(true)

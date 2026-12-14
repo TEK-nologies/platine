@@ -7,9 +7,9 @@ enum StageStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .scroll: return "Défilement"
-        case .constellations: return "Constellations"
-        case .karaoke: return "Karaoké géant"
+        case .scroll: return String(localized: "Défilement")
+        case .constellations: return String(localized: "Constellations")
+        case .karaoke: return String(localized: "Karaoké géant")
         }
     }
     var symbol: String {
@@ -135,10 +135,10 @@ struct LyricsStageView: View {
 
     private var statusText: String {
         switch store.status {
-        case .loading: return "Recherche des paroles…"
+        case .loading: return String(localized: "Recherche des paroles…")
         case .instrumental: return "♪ Instrumental"
-        case .plain: return "Paroles non synchronisées pour ce morceau"
-        default: return music.track == nil ? "Rien en lecture" : "Pas de paroles pour ce morceau"
+        case .plain: return String(localized: "Paroles non synchronisées pour ce morceau")
+        default: return music.track == nil ? String(localized: "Rien en lecture") : String(localized: "Pas de paroles pour ce morceau")
         }
     }
 
@@ -183,7 +183,7 @@ struct LyricsStageView: View {
                         .background(Circle().fill(.white.opacity(0.14)))
                 }
                 .buttonStyle(PressScaleStyle())
-                .help("Fermer (Échap)")
+                .help(String(localized: "Fermer (Échap)"))
                 .accessibilityLabel("Fermer")
             }
             .padding(.horizontal, 36).padding(.top, 50)
@@ -196,12 +196,12 @@ struct LyricsStageView: View {
                 }
                 Spacer()
                 HStack(spacing: 30) {
-                    stageButton("backward.fill", 22, "Morceau précédent") { music.previous() }
-                    stageButton(music.isPlaying ? "pause.fill" : "play.fill", 30, "Lecture ou pause") { music.playPause() }
-                    stageButton("forward.fill", 22, "Morceau suivant") { music.next() }
+                    stageButton("backward.fill", 22, String(localized: "Morceau précédent")) { music.previous() }
+                    stageButton(music.isPlaying ? "pause.fill" : "play.fill", 30, String(localized: "Lecture ou pause")) { music.playPause() }
+                    stageButton("forward.fill", 22, String(localized: "Morceau suivant")) { music.next() }
                 }
                 Spacer()
-                Text("Espace : pause · ← → : morceau · S : style · Échap : fermer")
+                Text(String(localized: "Espace : pause · ← → : morceau · S : style · Échap : fermer"))
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.4))
             }
             .padding(.horizontal, 40).padding(.bottom, 36)

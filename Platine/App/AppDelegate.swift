@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         guard !Self.isRunningTests else { return }
         setupStatusItem()
         Diagnostics.keepPreviousLog()
-        Diagnostics.log("=== Lancement de Platine \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "") — accessibilité=\(AXIsProcessTrusted()) écrans=\(NSScreen.screens.map(\.localizedName))")
+        Diagnostics.log(String(localized: "=== Lancement de Platine \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "") — accessibilité=\(AXIsProcessTrusted()) écrans=\(NSScreen.screens.map(\.localizedName))"))
 
         MusicController.shared.start()
         LyricsStore.shared.start()
@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         for url in urls where url.scheme == "platine" {
             let action = url.host ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             let arg = url.host == nil ? nil : url.pathComponents.dropFirst().first
-            Diagnostics.log("Lien reçu : platine://\(action)")
+            Diagnostics.log(String(localized: "Lien reçu : platine://\(action)"))
             switch action {
             case "island-open":
                 IslandController.shared.scriptOpen(tab: arg.flatMap(IslandTab.init(rawValue:)) ?? .music)
@@ -97,22 +97,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let music = MusicController.shared
-        let nowPlaying = music.track.map { "\($0.title) — \($0.artist)" } ?? "Rien en lecture"
+        let nowPlaying = music.track.map { "\($0.title) — \($0.artist)" } ?? String(localized: "Rien en lecture")
         let header = NSMenuItem(title: nowPlaying, action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         menu.addItem(.separator())
-        add(menu, music.isPlaying ? "Pause" : "Lecture", #selector(playPause))
-        add(menu, "Morceau suivant", #selector(nextTrack))
-        add(menu, "Morceau précédent", #selector(previousTrack))
-        add(menu, "Paroles en grand (Scène)", #selector(openStage))
+        add(menu, music.isPlaying ? String(localized: "Pause") : String(localized: "Lecture"), #selector(playPause))
+        add(menu, String(localized: "Morceau suivant"), #selector(nextTrack))
+        add(menu, String(localized: "Morceau précédent"), #selector(previousTrack))
+        add(menu, String(localized: "Paroles en grand (Scène)"), #selector(openStage))
         menu.addItem(.separator())
-        add(menu, "Journal d'écoute…", #selector(openDiary))
-        add(menu, "Ce Mac et diagnostic…", #selector(openDiagnostic))
-        add(menu, "Assistant de bienvenue…", #selector(openWelcome))
-        add(menu, "Réglages…", #selector(openSettingsMenu), key: ",")
+        add(menu, String(localized: "Journal d'écoute…"), #selector(openDiary))
+        add(menu, String(localized: "Ce Mac et diagnostic…"), #selector(openDiagnostic))
+        add(menu, String(localized: "Assistant de bienvenue…"), #selector(openWelcome))
+        add(menu, String(localized: "Réglages…"), #selector(openSettingsMenu), key: ",")
         menu.addItem(.separator())
-        add(menu, "Quitter Platine", #selector(quit), key: "q")
+        add(menu, String(localized: "Quitter Platine"), #selector(quit), key: "q")
     }
 
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, key: String = "") {
@@ -138,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             settingsWindow?.contentViewController = NSHostingController(rootView: SettingsView(section: section))
         }
         if settingsWindow == nil {
-            settingsWindow = makeWindow(title: "Réglages de Platine", size: NSSize(width: 820, height: 600),
+            settingsWindow = makeWindow(title: String(localized: "Réglages de Platine"), size: NSSize(width: 820, height: 600),
                                         resizable: true, content: SettingsView(section: section ?? .general))
         }
         show(settingsWindow)
@@ -147,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func openWelcome() {
         if welcomeWindow == nil {
             let view = WelcomeView(onFinish: { [weak self] in self?.welcomeWindow?.close() })
-            welcomeWindow = makeWindow(title: "Bienvenue", size: NSSize(width: 640, height: 600), resizable: false, content: view)
+            welcomeWindow = makeWindow(title: String(localized: "Bienvenue"), size: NSSize(width: 640, height: 600), resizable: false, content: view)
             welcomeWindow?.titlebarAppearsTransparent = true
             welcomeWindow?.titleVisibility = .hidden
         }
@@ -156,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func openDiary() {
         if diaryWindow == nil {
-            diaryWindow = makeWindow(title: "Journal d'écoute", size: NSSize(width: 520, height: 620),
+            diaryWindow = makeWindow(title: String(localized: "Journal d'écoute"), size: NSSize(width: 520, height: 620),
                                      resizable: true, content: DiaryView())
         }
         show(diaryWindow)

@@ -134,7 +134,7 @@ final class LyricsAutoSync: ObservableObject {
             let guess = Self.estimateLag(lyricOnsets: onsets, lyricSpans: spans, energies: energies,
                                          startPosition: startPos, frameStep: 0.05, minConfidence: 0)
             Diagnostics.log("Auto-synchro : pas assez net pour « \(MusicController.shared.track?.title ?? "") », rien de changé"
-                + (guess.map { String(format: " (meilleure piste %+.2f s, netteté %.1f)", -$0.lag, $0.confidence) } ?? " (moitiés en désaccord)"))
+                + (guess.map { String(format: String(localized: " (meilleure piste %+.2f s, netteté %.1f)"), -$0.lag, $0.confidence) } ?? String(localized: " (moitiés en désaccord)")))
             state = .unsure
             return
         }

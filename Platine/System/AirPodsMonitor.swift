@@ -14,7 +14,7 @@ struct AirPodsInfo: Equatable {
         if let single { return "\(single)%" }
         if let left { return "\(left)%" }
         if let right { return "\(right)%" }
-        return "Connectés"
+        return String(localized: "Connectés")
     }
 }
 

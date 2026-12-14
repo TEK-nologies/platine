@@ -32,7 +32,7 @@ struct ShelfTab: View {
         if shelf.files.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "tray.and.arrow.down").font(.system(size: 22)).foregroundStyle(.white.opacity(0.5))
-                Text("Glissez des fichiers sur l'île pour les garder sous la main")
+                Text(String(localized: "Glissez des fichiers sur l'île pour les garder sous la main"))
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -50,9 +50,9 @@ struct ShelfTab: View {
                             .onDrag { NSItemProvider(object: url as NSURL) }   // ressortir le fichier en le glissant
                             .contextMenu {
                                 Button("Ouvrir") { NSWorkspace.shared.open(url) }
-                                Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                                Button(String(localized: "Afficher dans le Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                                 Button("AirDrop") { shelf.airDrop([url]) }
-                                Button("Retirer de l'étagère") { shelf.remove(url) }
+                                Button(String(localized: "Retirer de l'étagère")) { shelf.remove(url) }
                             }
                         }
                     }
@@ -189,7 +189,7 @@ struct TimerTab: View {
         if store.isActive {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(store.isRunning ? (prefs.timerStopsMusic ? "Arrêt de la musique dans" : "Minuteur") : "En pause")
+                    Text(store.isRunning ? (prefs.timerStopsMusic ? String(localized: "Arrêt de la musique dans") : "Minuteur") : String(localized: "En pause"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.orange.opacity(0.85))
                     TimerCountdown(font: .system(size: 40, weight: .regular))
@@ -230,7 +230,7 @@ struct TimerTab: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(PressScaleStyle())
-                .help(prefs.timerStopsMusic ? "La musique s'arrêtera à la fin du minuteur" : "Arrêter la musique à la fin du minuteur")
+                .help(prefs.timerStopsMusic ? String(localized: "La musique s'arrêtera à la fin du minuteur") : String(localized: "Arrêter la musique à la fin du minuteur"))
             }
             .frame(maxHeight: .infinity)
         }

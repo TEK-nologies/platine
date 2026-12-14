@@ -6,9 +6,9 @@ struct LivenessChallenge {
         case turnLeft, turnRight, blink
         var instruction: String {
             switch self {
-            case .turnLeft: return "Tournez la tête vers votre gauche"
-            case .turnRight: return "Tournez la tête vers votre droite"
-            case .blink: return "Clignez des yeux"
+            case .turnLeft: return String(localized: "Tournez la tête vers votre gauche")
+            case .turnRight: return String(localized: "Tournez la tête vers votre droite")
+            case .blink: return String(localized: "Clignez des yeux")
             }
         }
     }

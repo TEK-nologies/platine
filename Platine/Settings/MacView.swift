@@ -44,7 +44,7 @@ struct PermissionRow: View {
                 .labelStyle(.iconOnly)
                 .font(.title2)
                 .foregroundStyle(.green)
-                .help("Autorisé")
+                .help(String(localized: "Autorisé"))
                 .transition(.scale.combined(with: .opacity))
         case .unavailable, .appMissing:
             Text(state.label).font(.caption).foregroundStyle(.secondary)
@@ -52,7 +52,7 @@ struct PermissionRow: View {
             HStack(spacing: 8) {
                 if perms.waitingFor == kind {
                     ProgressView().controlSize(.small)
-                        .help("Platine revient ici dès que l'autorisation est donnée")
+                        .help(String(localized: "Platine revient ici dès que l'autorisation est donnée"))
                 }
                 Button(buttonTitle(state)) { perms.request(kind) }
                     .buttonStyle(.borderedProminent)
@@ -64,8 +64,8 @@ struct PermissionRow: View {
 
     private func buttonTitle(_ state: Permissions.State) -> String {
         switch state {
-        case .denied: return "Ouvrir Réglages…"
-        case .appNotRunning: return "Lancer et autoriser"
+        case .denied: return String(localized: "Ouvrir Réglages…")
+        case .appNotRunning: return String(localized: "Lancer et autoriser")
         default: return "Autoriser"
         }
     }
@@ -81,11 +81,11 @@ struct PermissionsSettings: View {
             Section {
                 ForEach(Permissions.Kind.allCases.filter(\.essential)) { PermissionRow(kind: $0) }
             } header: {
-                Text("Pour la musique")
+                Text(String(localized: "Pour la musique"))
             } footer: {
-                Text("macOS ne pose la question qu'une fois. Si vous avez refusé, le bouton ouvre le bon volet de Réglages Système ; Platine revient tout seul au premier plan quand c'est activé.")
+                Text(String(localized: "macOS ne pose la question qu'une fois. Si vous avez refusé, le bouton ouvre le bon volet de Réglages Système ; Platine revient tout seul au premier plan quand c'est activé."))
             }
-            Section("Selon les fonctions utilisées") {
+            Section(String(localized: "Selon les fonctions utilisées")) {
                 ForEach(Permissions.Kind.allCases.filter { !$0.essential }) { PermissionRow(kind: $0) }
             }
         }
@@ -99,7 +99,7 @@ struct PermissionsSettings: View {
 struct MacSettings: View {
     @State private var info = SystemInfo.current()
     @State private var checks: [HealthCheck] = []
-    @State private var network = "Vérification…"
+    @State private var network = String(localized: "Vérification…")
     @State private var copied = false
     @ObservedObject private var perms = Permissions.shared
 
@@ -111,26 +111,26 @@ struct MacSettings: View {
 
             Section {
                 ForEach(checks) { CheckRow(check: $0) }
-                LabeledContent("Services en ligne") {
+                LabeledContent(String(localized: "Services en ligne")) {
                     Text(network).foregroundStyle(.secondary)
                 }
             } header: {
-                Text("Vérifications")
+                Text(String(localized: "Vérifications"))
             } footer: {
-                Text("Chaque point indique qui est en cause s'il y a un souci : Platine, un réglage de macOS, ce Mac, ou une autre app / le réseau.")
+                Text(String(localized: "Chaque point indique qui est en cause s'il y a un souci : Platine, un réglage de macOS, ce Mac, ou une autre app / le réseau."))
             }
 
-            Section("Écrans") {
+            Section(String(localized: "Écrans")) {
                 ForEach(info.displays, id: \.self) { d in
                     LabeledContent {
-                        Text(d.hasNotch ? "Encoche · l'île s'y loge" : "Sans encoche · île en pastille").foregroundStyle(.secondary)
+                        Text(d.hasNotch ? String(localized: "Encoche · l'île s'y loge") : String(localized: "Sans encoche · île en pastille")).foregroundStyle(.secondary)
                     } label: {
                         Label("\(d.name) — \(d.pixels)\(d.isMain ? " (principal)" : "")", systemImage: d.hasNotch ? "laptopcomputer" : "display")
                     }
                 }
             }
 
-            Section("Caméras") {
+            Section(String(localized: "Caméras")) {
                 if info.cameras.isEmpty {
                     Label("Aucune caméra détectée", systemImage: "video.slash").foregroundStyle(.secondary)
                 }
@@ -139,7 +139,7 @@ struct MacSettings: View {
                 }
             }
 
-            Section("Périphériques USB") {
+            Section(String(localized: "Périphériques USB")) {
                 if info.usb.isEmpty {
                     Text("Aucun").foregroundStyle(.secondary)
                 }
@@ -148,8 +148,8 @@ struct MacSettings: View {
                 }
             }
 
-            Section("Son et lecteurs") {
-                LabeledContent("Sortie audio", value: info.audioOutput)
+            Section(String(localized: "Son et lecteurs")) {
+                LabeledContent(String(localized: "Sortie audio"), value: info.audioOutput)
                 ForEach(info.players, id: \.name) { p in
                     LabeledContent(p.name) {
                         Image(systemName: p.installed ? "checkmark.circle.fill" : "minus.circle")
@@ -170,12 +170,12 @@ struct MacSettings: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                     .buttonStyle(.borderedProminent)
-                    Button("Afficher le journal") { NSWorkspace.shared.activateFileViewerSelecting([Diagnostics.fileURL]) }
+                    Button(String(localized: "Afficher le journal")) { NSWorkspace.shared.activateFileViewerSelecting([Diagnostics.fileURL]) }
                     Spacer()
-                    Button("Revérifier", action: reload)
+                    Button(String(localized: "Revérifier"), action: reload)
                 }
             } footer: {
-                Text("Le rapport ne contient ni numéro de série, ni nom d'utilisateur, ni mot de passe. Collez-le dans un message pour demander de l'aide.")
+                Text(String(localized: "Le rapport ne contient ni numéro de série, ni nom d'utilisateur, ni mot de passe. Collez-le dans un message pour demander de l'aide."))
             }
         }
         .formStyle(.grouped)
@@ -187,7 +187,7 @@ struct MacSettings: View {
         perms.refresh()
         info = SystemInfo.current()
         checks = HealthChecks.run(info)
-        network = "Vérification…"
+        network = String(localized: "Vérification…")
         Task {
             let n = await HealthChecks.checkNetwork()
             await MainActor.run { network = n }
@@ -234,7 +234,7 @@ private struct CheckRow: View {
                 HStack(spacing: 6) {
                     Text(check.title).font(.body.weight(.medium))
                     if let owner = check.owner, check.level != .ok {
-                        Text(owner.rawValue)
+                        Text(LocalizedStringKey(owner.rawValue))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 6).padding(.vertical, 1)
                             .background(Capsule().fill(color.opacity(0.15)))

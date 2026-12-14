@@ -7,7 +7,7 @@ enum PlayerSource: String, Codable {
     var label: String {
         switch self {
         case .spotify: return "Spotify"
-        case .music: return "Musique"
+        case .music: return String(localized: "Musique")
         case .browser: return "YouTube"
         }
     }
@@ -260,7 +260,7 @@ final class MusicController: ObservableObject {
             Diagnostics.log("AppleScript \(source.label) erreur \(code) : \(msg)", key: "as-\(source.rawValue)")
             DispatchQueue.main.async {
                 self.lastError = code == -1743
-                    ? "\(source.label) : autorisation refusée. Réglages Système › Confidentialité et sécurité › Automatisation."
+                    ? String(localized: "\(source.label) : autorisation refusée. Réglages Système › Confidentialité et sécurité › Automatisation.")
                     : "\(source.label) : \(msg) (\(code))"
             }
             return nil
@@ -327,7 +327,7 @@ final class MusicController: ObservableObject {
             let title = String(s[dash.upperBound...]).trimmingCharacters(in: .whitespaces)
             if !artist.isEmpty && !title.isEmpty { return (title, artist) }
         }
-        return (s.isEmpty ? "Vidéo YouTube" : s, "YouTube")
+        return (s.isEmpty ? String(localized: "Vidéo YouTube") : s, "YouTube")
     }
 
     static func youTubeThumbnail(for url: String) -> String? {

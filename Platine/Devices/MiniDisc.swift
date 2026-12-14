@@ -191,7 +191,7 @@ final class MiniDiscView: DeckView {
         ctx.saveGState()
         ctx.translateBy(x: 302, y: 236)
         ctx.rotate(by: -.pi / 2)
-        PocketKit.engraved("ENREGISTREUR MAGNÉTO-OPTIQUE", in: ctx, CGRect(x: -70, y: -5, width: 140, height: 10),
+        PocketKit.engraved(String(localized: "ENREGISTREUR MAGNÉTO-OPTIQUE"), in: ctx, CGRect(x: -70, y: -5, width: 140, height: 10),
                            font: PocketKit.font("DINAlternate-Bold", 6.5), ink: ink, lip: lip, kern: 0.8)
         ctx.restoreGState()
         // Flèche de la molette.
@@ -564,7 +564,7 @@ final class MiniDiscView: DeckView {
         let text = CGRect(x: art.maxX + 5, y: label.minY, width: label.maxX - art.maxX - 8, height: label.height)
         ctx.setFillColor(PocketKit.color((0.35, 0.45, 0.72), 0.45))
         ctx.fill(CGRect(x: text.minX, y: label.minY + 19, width: text.width, height: 0.6))
-        PocketKit.text(state.title.isEmpty ? "Disque vierge" : state.title, in: ctx,
+        PocketKit.text(state.title.isEmpty ? String(localized: "Disque vierge") : state.title, in: ctx,
                        CGRect(x: text.minX, y: label.minY + 19, width: text.width, height: 19),
                        font: PocketKit.font("Noteworthy-Bold", 11.5), color: ink)
         PocketKit.text(state.artist, in: ctx, CGRect(x: text.minX, y: label.minY + 2, width: text.width, height: 17),
@@ -599,7 +599,7 @@ final class MiniDiscView: DeckView {
     private func compose() -> PocketDots {
         var d = PocketDots(width: Self.lcdColumns, height: 9)
         if ejected {
-            d.marquee("DISQUE EJECTE", y: 1, clip: 0..<Self.lcdColumns, step: 0)
+            d.marquee(String(localized: "DISQUE EJECTE"), y: 1, clip: 0..<Self.lcdColumns, step: 0)
             return d
         }
         let live = pending ?? clock.now
@@ -837,7 +837,7 @@ final class MiniDiscView: DeckView {
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
         (super.accessibilityCustomActions() ?? []) + [
-            NSAccessibilityCustomAction(name: "Ouvrir ou fermer le lecteur") { [weak self] in self?.toggleLid(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Ouvrir ou fermer le lecteur")) { [weak self] in self?.toggleLid(); return true },
         ]
     }
 }

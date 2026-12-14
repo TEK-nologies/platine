@@ -242,7 +242,7 @@ final class ReelRecorderView: DeckView {
         ctx.strokePath()
 
         Materials.text("PLATINE", in: ctx, center: CGPoint(x: 75, y: 537), size: 15, color: ink, font: "Futura-Bold", kern: 3)
-        Materials.text("MAGNÉTOPHONE À BANDES  ·  QUART DE POUCE", in: ctx, center: CGPoint(x: 355, y: 537), size: 9.5,
+        Materials.text(String(localized: "MAGNÉTOPHONE À BANDES  ·  QUART DE POUCE"), in: ctx, center: CGPoint(x: 355, y: 537), size: 9.5,
                        color: ink, font: "DINCondensed-Bold", kern: 1.2)
 
         // Ombre des bobines sur la façade et broches.
@@ -306,7 +306,7 @@ final class ReelRecorderView: DeckView {
             Materials.text(name, in: ctx, center: CGPoint(x: x, y: 194), size: 8.5, color: Materials.gray(0.12),
                            font: "DINCondensed-Bold")
         }
-        Materials.text("3 TÊTES  ·  1 CABESTAN", in: ctx, center: CGPoint(x: 221, y: 180), size: 8.5,
+        Materials.text(String(localized: "3 TÊTES  ·  1 CABESTAN"), in: ctx, center: CGPoint(x: 221, y: 180), size: 8.5,
                        color: Materials.gray(0.15), font: "DINCondensed-Bold", kern: 0.8)
 
         // Boîtiers des vumètres.
@@ -327,7 +327,7 @@ final class ReelRecorderView: DeckView {
         }
         Materials.text("0", in: ctx, center: CGPoint(x: Self.resetCenter.x, y: 130), size: 8.5, color: ink,
                        font: "DINCondensed-Bold")
-        Materials.text("COMPTEUR", in: ctx, center: CGPoint(x: c.midX, y: 130), size: 8, color: ink,
+        Materials.text(String(localized: "COMPTEUR"), in: ctx, center: CGPoint(x: c.midX, y: 130), size: 8, color: ink,
                        font: "DINCondensed-Bold", kern: 0.8)
         tapeRecess(ctx, CGRect(x: Self.resetCenter.x - 8, y: Self.resetCenter.y - 8, width: 16, height: 16),
                    radius: 8, floor: Materials.gray(0.05))
@@ -335,7 +335,7 @@ final class ReelRecorderView: DeckView {
         let s = Self.speedCenter
         Materials.text("9,5", in: ctx, center: CGPoint(x: s.x - 27, y: s.y + 7), size: 10, color: ink, font: "DINCondensed-Bold")
         Materials.text("19", in: ctx, center: CGPoint(x: s.x + 27, y: s.y + 7), size: 10, color: ink, font: "DINCondensed-Bold")
-        Materials.text("VITESSE cm/s", in: ctx, center: CGPoint(x: s.x, y: s.y - 21), size: 8, color: ink,
+        Materials.text(String(localized: "VITESSE cm/s"), in: ctx, center: CGPoint(x: s.x, y: s.y - 21), size: 8, color: ink,
                        font: "DINCondensed-Bold", kern: 0.6)
 
         // Bandeau du clavier.
@@ -597,7 +597,7 @@ final class ReelRecorderView: DeckView {
 
     private func layoutKeys() {
         let symbols = ["◀◀", "■", "▶", "❚❚", "▶▶"]
-        let labels = ["RETOUR", "ARRÊT", "LECTURE", "PAUSE", "AVANCE"]
+        let labels = [String(localized: "RETOUR"), String(localized: "ARRÊT"), String(localized: "LECTURE"), String(localized: "PAUSE"), String(localized: "AVANCE")]
         let lamps: [CGColor?] = [nil, nil, Materials.rgb(0.25, 0.95, 0.4), Materials.rgb(1, 0.68, 0.15), nil]
         let finish = state.finish
         keyImages = (0..<keys.count).map { i in

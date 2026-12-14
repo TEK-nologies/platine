@@ -502,16 +502,16 @@ final class CassetteDeckView: DeckView {
                        font: "Futura-Bold", kern: 3.5)
         ctx.setFillColor(ink.copy(alpha: 0.5) ?? ink)
         ctx.fill(CGRect(x: 134, y: 411, width: 1, height: 17))
-        Materials.text("MAGNÉTOCASSETTE  STÉRÉO", in: ctx, center: CGPoint(x: 238, y: 419), size: 10, color: ink,
+        Materials.text(String(localized: "MAGNÉTOCASSETTE  STÉRÉO"), in: ctx, center: CGPoint(x: 238, y: 419), size: 10, color: ink,
                        font: "Futura-Medium", kern: 1.2)
-        Materials.text("MARCHE", in: ctx, center: CGPoint(x: 466, y: 419), size: 8.5, color: ink,
+        Materials.text(String(localized: "MARCHE"), in: ctx, center: CGPoint(x: 466, y: 419), size: 8.5, color: ink,
                        font: "DINCondensed-Bold", kern: 1)
         tapeRecess(ctx, CGRect(x: 494, y: 412, width: 15, height: 15), radius: 7.5, floor: Materials.gray(0.1))
 
         // Sélecteur de réducteur de bruit.
-        Materials.text("RÉDUCTEUR DE BRUIT  NR", in: ctx, center: CGPoint(x: Self.dolbyRect.midX, y: Self.dolbyRect.maxY - 5),
+        Materials.text(String(localized: "RÉDUCTEUR DE BRUIT  NR"), in: ctx, center: CGPoint(x: Self.dolbyRect.midX, y: Self.dolbyRect.maxY - 5),
                        size: 9, color: ink, font: "DINCondensed-Bold", kern: 0.5)
-        for (i, t) in ["ARRÊT", "B", "C"].enumerated() {
+        for (i, t) in [String(localized: "ARRÊT"), "B", "C"].enumerated() {
             Materials.text(t, in: ctx, center: CGPoint(x: 428 + CGFloat(i) * 32, y: 181), size: 9, color: ink,
                            font: "DINCondensed-Bold")
         }
@@ -526,7 +526,7 @@ final class CassetteDeckView: DeckView {
                              from: CGPoint(x: cell.midX, y: cell.maxY), to: CGPoint(x: cell.midX, y: cell.minY))
             ctx.restoreGState()
         }
-        Materials.text("COMPTEUR", in: ctx, center: CGPoint(x: c.midX, y: 140), size: 8, color: ink,
+        Materials.text(String(localized: "COMPTEUR"), in: ctx, center: CGPoint(x: c.midX, y: 140), size: 8, color: ink,
                        font: "DINCondensed-Bold", kern: 0.8)
         Materials.text("0", in: ctx, center: CGPoint(x: Self.resetCenter.x, y: 140), size: 8, color: ink,
                        font: "DINCondensed-Bold")
@@ -540,13 +540,13 @@ final class CassetteDeckView: DeckView {
             ctx.addLine(to: CGPoint(x: Self.knobCenter.x + cos(a) * 38, y: Self.knobCenter.y + sin(a) * 38))
             ctx.strokePath()
         }
-        Materials.text("NIVEAU", in: ctx, center: CGPoint(x: Self.knobCenter.x, y: 48), size: 9.5, color: ink,
+        Materials.text(String(localized: "NIVEAU"), in: ctx, center: CGPoint(x: Self.knobCenter.x, y: 48), size: 9.5, color: ink,
                        font: "DINCondensed-Bold", kern: 1.5)
 
         // Tranche avant : prise casque et fentes d'aération.
-        Materials.text("CASQUE", in: ctx, center: CGPoint(x: 76, y: 23), size: 8.5, color: Materials.gray(0.92),
+        Materials.text(String(localized: "CASQUE"), in: ctx, center: CGPoint(x: 76, y: 23), size: 8.5, color: Materials.gray(0.92),
                        font: "DINCondensed-Bold", kern: 1)
-        Materials.text("CHARGEMENT PAR LE DESSUS  ·  4,75 cm/s  ·  40 – 14 000 Hz", in: ctx,
+        Materials.text(String(localized: "CHARGEMENT PAR LE DESSUS  ·  4,75 cm/s  ·  40 – 14 000 Hz"), in: ctx,
                        center: CGPoint(x: 205, y: 138), size: 9, color: ink, font: "DINCondensed-Bold", kern: 0.6)
     }
 
@@ -864,7 +864,7 @@ final class CassetteDeckView: DeckView {
     private func layoutKeys() {
         let style = keyStyle
         let symbols = ["⏏\u{FE0E}", "◀◀", "▶", "▶▶", "■", "❚❚"]
-        let labels = ["ÉJECTER", "RETOUR", "LECTURE", "AVANCE", "ARRÊT", "PAUSE"]
+        let labels = [String(localized: "ÉJECTER"), String(localized: "RETOUR"), String(localized: "LECTURE"), String(localized: "AVANCE"), String(localized: "ARRÊT"), String(localized: "PAUSE")]
         keyImages = (0..<keys.count).map { i in
             let r = Self.keyRect(i)
             let bounds = scaled(r.insetBy(dx: -6, dy: -8))

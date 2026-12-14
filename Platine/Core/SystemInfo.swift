@@ -79,14 +79,14 @@ struct SystemInfo {
                 .devices.map { d in
                     let kind: String
                     switch d.deviceType {
-                    case .builtInWideAngleCamera: kind = "intégrée"
-                    case .continuityCamera: kind = "iPhone (Continuité)"
+                    case .builtInWideAngleCamera: kind = String(localized: "intégrée")
+                    case .continuityCamera: kind = String(localized: "iPhone (Continuité)")
                     default: kind = "externe (USB)"
                     }
                     return Camera(name: friendlyCameraName(d.localizedName), kind: kind)
                 },
             usb: usbDevices(),
-            audioOutput: defaultOutputName() ?? "Inconnue",
+            audioOutput: defaultOutputName() ?? String(localized: "Inconnue"),
             touchID: LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
             players: players.map { ($0.0, NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.1) != nil) },
             appVersion: (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "?",
@@ -153,9 +153,9 @@ struct SystemInfo {
             func prop(_ key: String) -> String? {
                 IORegistryEntryCreateCFProperty(entry, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
             }
-            guard let name = prop("USB Product Name") ?? prop("kUSBProductString") else { continue }
+            guard let name = prop(String(localized: "USB Product Name")) ?? prop("kUSBProductString") else { continue }
             if name.localizedCaseInsensitiveContains("hub") { continue }
-            result.append(USBDevice(name: name, vendor: prop("USB Vendor Name") ?? prop("kUSBVendorString") ?? ""))
+            result.append(USBDevice(name: name, vendor: prop(String(localized: "USB Vendor Name")) ?? prop("kUSBVendorString") ?? ""))
         }
         return result
     }
@@ -199,13 +199,13 @@ enum HealthChecks {
 
         // Lecteurs
         let installed = info.players.filter(\.installed).map(\.name)
-        if !installed.contains("Spotify") && !installed.contains("Musique") {
-            out.append(.init(title: "Aucun lecteur compatible", detail: "Installez Spotify ou utilisez l'app Musique.", level: .warning, owner: .mac))
+        if !installed.contains("Spotify") && !installed.contains(String(localized: "Musique")) {
+            out.append(.init(title: String(localized: "Aucun lecteur compatible"), detail: String(localized: "Installez Spotify ou utilisez l'app Musique."), level: .warning, owner: .mac))
         } else {
-            out.append(.init(title: "Lecteurs installés", detail: installed.joined(separator: ", "), level: .ok, owner: nil))
+            out.append(.init(title: String(localized: "Lecteurs installés"), detail: installed.joined(separator: ", "), level: .ok, owner: nil))
         }
         if let err = music.lastError {
-            out.append(.init(title: "Le lecteur ne répond pas", detail: err, level: .warning, owner: .other,
+            out.append(.init(title: String(localized: "Le lecteur ne répond pas"), detail: err, level: .warning, owner: .other,
                              fix: { perms.openSettings(.spotify) }, fixLabel: "Automatisation…"))
         }
 
@@ -213,23 +213,23 @@ enum HealthChecks {
         for kind in [Permissions.Kind.spotify, .music, .audio] {
             let s = perms.state(kind)
             if s == .denied {
-                out.append(.init(title: "\(kind.title) : refusé", detail: kind.purpose, level: .warning, owner: .setting,
+                out.append(.init(title: String(localized: "\(kind.title) : refusé"), detail: kind.purpose, level: .warning, owner: .setting,
                                  fix: { perms.request(kind) }, fixLabel: "Autoriser…"))
             }
         }
 
         // Écran
         if info.hasNotch {
-            out.append(.init(title: "Écran avec encoche", detail: "L'île se loge dans l'encoche.", level: .ok, owner: nil))
+            out.append(.init(title: String(localized: "Écran avec encoche"), detail: String(localized: "L'île se loge dans l'encoche."), level: .ok, owner: nil))
         } else {
-            out.append(.init(title: "Pas d'encoche", detail: "L'île s'affiche en haut de l'écran, sous forme de pastille noire. Tout fonctionne pareil.", level: .info, owner: nil))
+            out.append(.init(title: "Pas d'encoche", detail: String(localized: "L'île s'affiche en haut de l'écran, sous forme de pastille noire. Tout fonctionne pareil."), level: .info, owner: nil))
         }
 
         // Caméra
         if info.cameras.isEmpty {
-            out.append(.init(title: "Aucune caméra", detail: "Face Unlock et le miroir ne sont pas disponibles. Branchez une webcam USB ou utilisez un iPhone (Caméra de Continuité).", level: .info, owner: .mac))
+            out.append(.init(title: String(localized: "Aucune caméra"), detail: String(localized: "Face Unlock et le miroir ne sont pas disponibles. Branchez une webcam USB ou utilisez un iPhone (Caméra de Continuité)."), level: .info, owner: .mac))
         } else if perms.state(.camera) == .denied {
-            out.append(.init(title: "Caméra refusée", detail: "Face Unlock et le miroir en ont besoin.", level: .warning, owner: .setting,
+            out.append(.init(title: String(localized: "Caméra refusée"), detail: String(localized: "Face Unlock et le miroir en ont besoin."), level: .warning, owner: .setting,
                              fix: { perms.request(.camera) }, fixLabel: "Autoriser…"))
         }
 
@@ -237,30 +237,30 @@ enum HealthChecks {
         let face = FaceUnlockService.shared
         if Prefs.shared.faceUnlockEnabled {
             if perms.state(.accessibility) != .granted {
-                out.append(.init(title: "Face Unlock ne peut pas taper le mot de passe", detail: "Il faut l'autorisation Accessibilité.", level: .warning, owner: .setting,
+                out.append(.init(title: String(localized: "Face Unlock ne peut pas taper le mot de passe"), detail: String(localized: "Il faut l'autorisation Accessibilité."), level: .warning, owner: .setting,
                                  fix: { perms.request(.accessibility) }, fixLabel: "Autoriser…"))
             }
             if !face.hasPassword || !face.isEnrolled {
-                out.append(.init(title: "Face Unlock pas terminé", detail: "Enregistrez le mot de passe et votre visage dans Réglages › Face Unlock.", level: .warning, owner: .app))
+                out.append(.init(title: String(localized: "Face Unlock pas terminé"), detail: String(localized: "Enregistrez le mot de passe et votre visage dans Réglages › Face Unlock."), level: .warning, owner: .app))
             }
         }
         if info.touchID {
-            out.append(.init(title: "Touch ID présent", detail: "Ce Mac a Touch ID : plus sûr que Face Unlock pour déverrouiller.", level: .info, owner: nil))
+            out.append(.init(title: String(localized: "Touch ID présent"), detail: String(localized: "Ce Mac a Touch ID : plus sûr que Face Unlock pour déverrouiller."), level: .info, owner: nil))
         }
 
         // Écran verrouillé
         if !info.lockScreenAPI {
-            out.append(.init(title: "Écran verrouillé indisponible", detail: "Cette version de macOS ne laisse pas Platine s'afficher sur l'écran verrouillé.", level: .info, owner: .mac))
+            out.append(.init(title: String(localized: "Écran verrouillé indisponible"), detail: String(localized: "Cette version de macOS ne laisse pas Platine s'afficher sur l'écran verrouillé."), level: .info, owner: .mac))
         }
 
         // Paroles
         switch LyricsStore.shared.status {
         case .notFound:
-            out.append(.init(title: "Paroles introuvables pour ce morceau", detail: "LRCLIB ne les a pas. Ce n'est pas une panne.", level: .info, owner: .other))
+            out.append(.init(title: String(localized: "Paroles introuvables pour ce morceau"), detail: String(localized: "LRCLIB ne les a pas. Ce n'est pas une panne."), level: .info, owner: .other))
         default: break
         }
         if let err = AudioLevelMonitor.shared.captureError {
-            out.append(.init(title: "Écoute du son bloquée", detail: err, level: .warning, owner: .setting,
+            out.append(.init(title: String(localized: "Écoute du son bloquée"), detail: err, level: .warning, owner: .setting,
                              fix: { perms.request(.audio) }, fixLabel: "Autoriser…"))
         }
         return out

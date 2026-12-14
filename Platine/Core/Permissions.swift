@@ -16,12 +16,12 @@ final class Permissions: ObservableObject {
 
         var title: String {
             switch self {
-            case .spotify: return "Piloter Spotify"
-            case .music: return "Piloter Musique"
-            case .audio: return "Écouter le son du Mac"
-            case .accessibility: return "Accessibilité"
-            case .camera: return "Caméra"
-            case .calendar: return "Calendrier"
+            case .spotify: return String(localized: "Piloter Spotify")
+            case .music: return String(localized: "Piloter Musique")
+            case .audio: return String(localized: "Écouter le son du Mac")
+            case .accessibility: return String(localized: "Accessibilité")
+            case .camera: return String(localized: "Caméra")
+            case .calendar: return String(localized: "Calendrier")
             case .location: return "Position"
             case .bluetooth: return "Bluetooth"
             }
@@ -42,14 +42,14 @@ final class Permissions: ObservableObject {
         /// À quoi elle sert, en une phrase.
         var purpose: String {
             switch self {
-            case .spotify: return "Lire le morceau en cours et commander la lecture dans Spotify."
-            case .music: return "Lire le morceau en cours et commander la lecture dans Musique."
-            case .audio: return "Animer l'île et le contour de l'écran au vrai rythme. Rien n'est enregistré."
-            case .accessibility: return "Sons du clavier dans toutes les apps, et Face Unlock qui tape votre mot de passe."
-            case .camera: return "Face Unlock et le miroir de l'île, seulement quand vous les utilisez."
-            case .calendar: return "Vos prochains événements dans l'île."
-            case .location: return "La météo de l'endroit où vous êtes (sinon : une ville au choix)."
-            case .bluetooth: return "Vos AirPods et leur batterie quand ils se connectent."
+            case .spotify: return String(localized: "Lire le morceau en cours et commander la lecture dans Spotify.")
+            case .music: return String(localized: "Lire le morceau en cours et commander la lecture dans Musique.")
+            case .audio: return String(localized: "Animer l'île et le contour de l'écran au vrai rythme. Rien n'est enregistré.")
+            case .accessibility: return String(localized: "Sons du clavier dans toutes les apps, et Face Unlock qui tape votre mot de passe.")
+            case .camera: return String(localized: "Face Unlock et le miroir de l'île, seulement quand vous les utilisez.")
+            case .calendar: return String(localized: "Vos prochains événements dans l'île.")
+            case .location: return String(localized: "La météo de l'endroit où vous êtes (sinon : une ville au choix).")
+            case .bluetooth: return String(localized: "Vos AirPods et leur batterie quand ils se connectent.")
             }
         }
 
@@ -79,12 +79,12 @@ final class Permissions: ObservableObject {
 
         var label: String {
             switch self {
-            case .granted: return "Autorisé"
-            case .denied: return "Refusé"
-            case .notAsked: return "Pas encore demandé"
-            case .appNotRunning: return "Lancez l'app pour vérifier"
-            case .appMissing: return "App non installée"
-            case .unavailable: return "Indisponible sur ce Mac"
+            case .granted: return String(localized: "Autorisé")
+            case .denied: return String(localized: "Refusé")
+            case .notAsked: return String(localized: "Pas encore demandé")
+            case .appNotRunning: return String(localized: "Lancez l'app pour vérifier")
+            case .appMissing: return String(localized: "App non installée")
+            case .unavailable: return String(localized: "Indisponible sur ce Mac")
             }
         }
     }
@@ -294,7 +294,7 @@ final class Permissions: ObservableObject {
     private func checkWaiting() {
         guard let kind = waitingFor, state(kind) == .granted else { return }
         stopWaiting()
-        Diagnostics.log("Autorisation accordée : \(kind.title)")
+        Diagnostics.log(String(localized: "Autorisation accordée : \(kind.title)"))
         UISound.play(.success)
         // Revenir là où l'utilisateur a cliqué.
         NSApp.activate(ignoringOtherApps: true)
