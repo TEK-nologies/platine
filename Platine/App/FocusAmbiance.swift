@@ -137,7 +137,7 @@ extension DesktopStyle: AppEnum {
 extension DeviceFinish: AppEnum {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Finition" }
     static var caseDisplayRepresentations: [DeviceFinish: DisplayRepresentation] {
-        [.satin: "Noir satiné", .walnut: "Noyer", .aluminium: "Aluminium brossé", .ivory: "Ivoire laqué"]
+        [.satin: "Noir", .walnut: "Graphite", .aluminium: "Argent", .ivory: "Blanc"]
     }
 }
 

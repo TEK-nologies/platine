@@ -414,10 +414,11 @@ final class IslandController {
 
     private func objectWillChangeIsland() { state.objectWillChange.send() }
 
-    // Ressorts façon Apple : ouverture vive avec un léger rebond, fermeture plus sèche.
-    static let open = Animation.spring(response: 0.48, dampingFraction: 0.76)
-    static let close = Animation.spring(response: 0.38, dampingFraction: 0.9)
-    static let morph = Animation.spring(response: 0.42, dampingFraction: 0.84)
+    // Les ressorts du système : un léger rebond à l'ouverture, aucun à la fermeture.
+    // Avec « Réduire les animations », un simple fondu court les remplace.
+    static var open: Animation { Motion.reduced ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.26) }
+    static var close: Animation { Motion.reduced ? .easeOut(duration: 0.2) : .smooth(duration: 0.38) }
+    static var morph: Animation { Motion.reduced ? .easeOut(duration: 0.2) : .snappy(duration: 0.42) }
 
     // MARK: - Mode
 

@@ -58,5 +58,7 @@
 	<string>Platine affiche la météo de l'endroit où vous êtes.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Platine affiche la météo de l'endroit où vous êtes.</string>
+	<key>PlatineDonationURL</key>
+	<string></string>
 </dict>
 </plist>

@@ -1,4 +1,4 @@
-"""Poste de radio : coffret de bakélite marbrée, tissu tissé, enjoliveurs chromés.
+"""Poste de radio : coffret en aluminium, tissu acoustique uni, enjoliveurs en métal.
 Usage : blender -b -P radio.py -- <teinte> <echelle> <echantillons> <sortie.png>
 """
 import sys, os, math, random
@@ -6,24 +6,24 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plate import *
 
 W, H = 500, 380
-LOOKS = {   # (marbrure du coffret, fils du tissu, cuir de la poignée)
-    "satin":     ([(0.015, 0.015, 0.018), (0.04, 0.035, 0.035), (0.10, 0.085, 0.08)], (0.38, 0.36, 0.33), (0.62, 0.55, 0.40), (0.05, 0.05, 0.05)),
-    "walnut":    ([(0.13, 0.03, 0.015), (0.40, 0.12, 0.035), (0.80, 0.42, 0.12)], (0.80, 0.62, 0.36), (0.42, 0.24, 0.10), (0.33, 0.16, 0.07)),
-    "aluminium": ([(0.02, 0.20, 0.17), (0.10, 0.44, 0.36), (0.55, 0.78, 0.64)], (0.86, 0.84, 0.74), (0.45, 0.55, 0.50), (0.10, 0.10, 0.10)),
-    "ivory":     ([(0.72, 0.62, 0.44), (0.90, 0.83, 0.66), (0.97, 0.93, 0.82)], (0.55, 0.14, 0.10), (0.85, 0.70, 0.48), (0.55, 0.29, 0.14)),
+CLOTH = {   # (les deux fils du tissu, cuir de la poignée) : du gris, jamais de couleur
+    "satin":     ((0.17, 0.17, 0.18), (0.24, 0.24, 0.25), (0.06, 0.06, 0.065)),
+    "walnut":    ((0.26, 0.26, 0.27), (0.35, 0.35, 0.36), (0.14, 0.14, 0.15)),
+    "aluminium": ((0.55, 0.55, 0.57), (0.66, 0.66, 0.68), (0.10, 0.10, 0.11)),
+    "ivory":     ((0.72, 0.72, 0.71), (0.82, 0.82, 0.81), (0.72, 0.72, 0.71)),
 }
 name, scale, samples, out = args()
-marble, thread_a, thread_b, leather_c = LOOKS[name]
+thread_a, thread_b, leather_c = CLOTH[name]
 setup(W, H, float(scale), int(samples), out)
 random.seed(3)
 
-bakelite = add_mottle(mat("bakelite", marble[1], 0.10, coat=0.6), marble, scale=0.011, distortion=3.5)
-chrome = mat("chrome", (0.88, 0.89, 0.92), 0.12, metal=1)
+body_mat = shell(name)
+chrome = mat("chrome", (0.80, 0.81, 0.83), 0.22, metal=1)
 black = mat("noir", (0.035, 0.03, 0.028), 0.55)
 a = mat("fil_a", thread_a, 0.75)
 b = mat("fil_b", thread_b, 0.75)
 leather = add_bump(mat("cuir", leather_c, 0.5), scale=0.45, strength=0.9, distance=2.5)
-stitch = mat("couture", (0.85, 0.72, 0.50), 0.7)
+stitch = mat("couture", thread_b, 0.7)
 
 def cabinet_outline(x, y, w, h, top, bottom, seg=16):
     pts = []
@@ -34,7 +34,7 @@ def cabinet_outline(x, y, w, h, top, bottom, seg=16):
             pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
     return pts
 
-body = prism(cabinet_outline(14, 24, 472, 296, 56, 20), 0, 46, bakelite, bevel=13, seg=8)
+body = prism(cabinet_outline(14, 24, 472, 296, 56, 20), 0, 46, body_mat, bevel=13, seg=8)
 
 def pocket(x, y, w, h, r, floor, depth=14, frame=4):
     cut(body, x, y, w, h, 46 - depth, 80, r=r)

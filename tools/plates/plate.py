@@ -244,3 +244,16 @@ def gear(cx, cy, r, teeth, z0, z1, m, hole=0.25):
         a = 2 * math.pi * k / 5
         cyl(cx + r * 0.52 * math.cos(a), cy + r * 0.52 * math.sin(a), r * 0.14, z1 - 0.2, z1 + 0.15,
             mat("hole", (0.05, 0.05, 0.05), 0.7))
+
+# ---------------------------------------------------------------- la palette de Platine : métal neutre, sans couleur
+FINISHES = {   # (teinte, rugosité, métal)
+    "satin":     ((0.13, 0.13, 0.14), 0.40, 0.7),    # noir
+    "walnut":    ((0.34, 0.34, 0.36), 0.38, 0.9),    # graphite
+    "aluminium": ((0.80, 0.81, 0.83), 0.36, 1.0),    # argent
+    "ivory":     ((0.94, 0.94, 0.93), 0.30, 0.0),    # blanc
+}
+
+def shell(name):
+    """Aluminium anodisé microbillé (ou laque blanche) : le grain reste très fin."""
+    color, rough, metal = FINISHES[name]
+    return add_bump(mat("coque_" + name, color, rough, metal=metal, coat=0.15), scale=1.4, strength=0.08)

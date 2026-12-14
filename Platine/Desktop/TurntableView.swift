@@ -36,9 +36,7 @@ final class TurntableView: NSView {
     private let armRoot = CALayer()                // pivot du bras (rotation = position)
     private let armWobble = CALayer()              // ondulation du disque voilé
     private let armBody = CALayer()                // contrepoids + tube + porte-cellule
-    private let pulley = CALayer()                 // poulie du moteur, vue à travers le socle
     static let motorCenter = CGPoint(x: 352, y: 96)
-    private lazy var pulleySpinner = TapeSpinner(pulley)
     private let startButton = CALayer()
     private let speedButtons = [CALayer(), CALayer()]
 
@@ -112,7 +110,7 @@ final class TurntableView: NSView {
 
     // État
     private var artwork: NSImage?
-    private var finish: DeviceFinish = .walnut
+    private var finish: DeviceFinish = .satin
     private var drawnKey = ""
     private var recordKey = ""
     private var playing = false
@@ -164,8 +162,6 @@ final class TurntableView: NSView {
         body.shadowColor = NSColor.black.cgColor
         body.shadowOpacity = 0.5
         root.addSublayer(body)
-        pulley.opacity = 0.85
-        root.addSublayer(pulley)
         root.addSublayer(record)
 
         // Reflets de la lampe : deux éventails opposés, comme sur un vrai vinyle photographié.
@@ -210,20 +206,11 @@ final class TurntableView: NSView {
         let cartridge: (CGFloat, CGFloat, CGFloat)
 
         static func of(_ f: DeviceFinish) -> Palette {
-            switch f {
-            case .satin:     // aluminium clair, feutre anthracite, cellule rouge
-                return Palette(platter: (0.70, 0.71, 0.73), arm: (0.74, 0.75, 0.77), mat: (0.20, 0.20, 0.21),
-                               fitting: 0.17, cartridge: (0.76, 0.12, 0.10))
-            case .walnut:    // laiton brossé, liège, cellule ivoire
-                return Palette(platter: (0.72, 0.60, 0.38), arm: (0.80, 0.69, 0.45), mat: (0.62, 0.46, 0.29),
-                               fitting: 0.13, cartridge: (0.90, 0.86, 0.74))
-            case .aluminium: // anodisé noir, feutre bleu ardoise, cellule orange
-                return Palette(platter: (0.24, 0.25, 0.27), arm: (0.26, 0.27, 0.29), mat: (0.22, 0.30, 0.38),
-                               fitting: 0.14, cartridge: (0.93, 0.42, 0.08))
-            case .ivory:     // chrome, feutre terre cuite, cellule bordeaux
-                return Palette(platter: (0.82, 0.83, 0.85), arm: (0.84, 0.85, 0.87), mat: (0.68, 0.31, 0.21),
-                               fitting: 0.30, cartridge: (0.55, 0.09, 0.14))
-            }
+            // Métal clair et feutre sombre partout ; la seule couleur fixe est la cellule, orange comme l'icône.
+            let orange: (CGFloat, CGFloat, CGFloat) = (0.95, 0.46, 0.20)
+            let metal: (CGFloat, CGFloat, CGFloat) = (0.74, 0.75, 0.77)
+            return Palette(platter: metal, arm: metal, mat: (0.16, 0.16, 0.17),
+                           fitting: f == .ivory ? 0.30 : 0.14, cartridge: orange)
         }
     }
 
@@ -241,7 +228,7 @@ final class TurntableView: NSView {
     // MARK: - Mise à jour depuis la musique
 
     func update(artwork: NSImage?, playing: Bool, progress: Double, trackID: String?, rpm: Double,
-                finish: DeviceFinish = .walnut) {
+                finish: DeviceFinish = .satin) {
         let newTrack = trackID != self.trackID
         let hadTrack = self.trackID != nil
         let finishChanged = finish != self.finish
@@ -266,7 +253,6 @@ final class TurntableView: NSView {
         }
         if playing != self.playing {
             self.playing = playing
-            pulleySpinner.set(period: 0.9, running: playing)
             drawButtons()
             if playing {
                 rampPlatter(to: 1, duration: 1.1)          // courroie : le plateau lourd prend sa vitesse
@@ -331,9 +317,6 @@ final class TurntableView: NSView {
         rimMask.path = ring
 
         spindle.frame = box(CGPoint(x: c.x + 4, y: c.y - 4), 24, 24)
-        pulley.bounds = CGRect(x: 0, y: 0, width: 28 * k, height: 28 * k)
-        pulley.position = pt(Self.motorCenter)
-        pulley.contents = Plates.image("pulley")
 
         cueLever.bounds = CGRect(x: 0, y: 0, width: 14 * k, height: 32 * k)
         cueLever.anchorPoint = CGPoint(x: 0.5, y: 28.0 / 32)
@@ -442,9 +425,8 @@ final class TurntableView: NSView {
 
     private static func drawBody(_ ctx: CGContext, px: CGFloat, finish: DeviceFinish) {
         let p = Palette.of(finish)
-        // Acrylique transparent : encre claire ombrée, lisible sur tout fond ; sombre sur le givré blanc.
-        let ink = finish == .ivory ? gray(0.14, 0.85) : gray(0.98, 0.95)
-        let engraved = finish == .ivory ? gray(1, 0.6) : gray(0, 0.7)
+        let ink = finish.isLight ? gray(0.22, 0.85) : gray(0.92, 0.75)
+        let engraved = finish.isLight ? gray(1, 0.6) : gray(0, 0.6)
         func label(_ s: String, _ c: CGPoint, _ size: CGFloat = 6, kern: CGFloat = 0.7) {
             Materials.text(s, in: ctx, center: CGPoint(x: c.x, y: c.y - 0.6), size: size, weight: .semibold,
                            color: engraved, font: "AvenirNext-DemiBold", kern: kern)
@@ -454,13 +436,12 @@ final class TurntableView: NSView {
 
         drawDustCover(ctx)
 
-        // Socle en acrylique transparent (calculé avec Blender) : moteur et courroie dessous.
+        // Socle en aluminium (calculé avec Blender).
         if let plate = Plates.image("turntable-\(finish.rawValue)") {
             ctx.draw(plate, in: CGRect(origin: .zero, size: grid))
         }
 
         label("PLATINE", CGPoint(x: 230, y: 21), 9, kern: 5)
-        label(String(localized: "COURROIE  33⅓ · 45"), CGPoint(x: 340, y: 21), 5.5)
 
         drawHinges(ctx, px: px, metal: p.platter)
         drawPlatterBase(ctx, px: px, metal: p.platter)

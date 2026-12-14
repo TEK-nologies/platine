@@ -149,6 +149,8 @@ struct IslandRootView: View {
                 }
                 .frame(height: 6)
                 Text("\(Int(v * 100))").font(.system(size: 12, weight: .semibold).monospacedDigit()).frame(width: 30)
+                    .contentTransition(.numericText(value: Double(v)))
+                    .animation(.snappy(duration: 0.25), value: v)
             case .charging(let pct):
                 Image(systemName: "bolt.fill").font(.system(size: 15)).foregroundStyle(.green)
                 Text(String(localized: "En charge")).font(.system(size: 13, weight: .semibold))
@@ -308,6 +310,8 @@ struct IslandRootView: View {
             HStack(spacing: 12) {
                 ArtworkView(image: music.artwork, cornerRadius: 11)
                     .frame(width: 56, height: 56)
+                    .id(music.track?.title)
+                    .transition(.blurReplace)
                     .onTapGesture { music.openSourceApp() }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(music.track?.title ?? String(localized: "Rien en lecture"))
@@ -319,6 +323,8 @@ struct IslandRootView: View {
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
                 }
+                .id(music.track?.title)
+                .transition(.blurReplace)
                 .contentShape(Rectangle())
                 .onTapGesture { music.openSourceApp() }   // ouvre Spotify, Musique ou le navigateur
                 Spacer(minLength: 8)
@@ -329,6 +335,7 @@ struct IslandRootView: View {
                 }
             }
             .frame(height: 56)
+            .animation(IslandController.morph, value: music.track?.title)
             if music.track?.hasTimeline == true {
                 IslandProgress(tint: .white)
                     .frame(height: 14)

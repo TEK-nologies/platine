@@ -18,7 +18,7 @@ class DeckView: NSView {
         var position: Double = 0
         /// Durée du morceau en secondes (0 = inconnue).
         var duration: Double = 0
-        var finish: DeviceFinish = .walnut
+        var finish: DeviceFinish = .satin
     }
 
     /// `seek` : aller à une fraction (0…1) du morceau.

@@ -15,20 +15,3 @@ enum Plates {
         return image
     }
 }
-
-extension DeviceFinish {
-    /// Nom de la teinte sur l'appareil choisi : les appareils calculés avec Blender ont leurs propres matières.
-    func label(for style: DesktopStyle) -> String {
-        let names: [String]   // dans l'ordre : satin, noyer, aluminium, ivoire
-        switch style {
-        case .cassette: names = [String(localized: "Plastique fumé"), String(localized: "Plastique orange"),
-                                 String(localized: "Plastique bleu"), String(localized: "Cristal")]
-        case .turntable: names = [String(localized: "Acrylique fumé"), String(localized: "Acrylique ambre"),
-                                  String(localized: "Acrylique transparent"), String(localized: "Acrylique givré")]
-        case .radio: names = [String(localized: "Bakélite noire"), String(localized: "Bakélite écaille"),
-                              String(localized: "Bakélite jade"), String(localized: "Bakélite crème")]
-        default: return label
-        }
-        return names[Self.allCases.firstIndex(of: self) ?? 0]
-    }
-}

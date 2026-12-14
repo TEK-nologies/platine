@@ -112,8 +112,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         add(menu, String(localized: "Assistant de bienvenue…"), #selector(openWelcome))
         add(menu, String(localized: "Réglages…"), #selector(openSettingsMenu), key: ",")
         menu.addItem(.separator())
+        if Support.url != nil { add(menu, String(localized: "Soutenir Platine…"), #selector(openSupport)) }
         add(menu, String(localized: "Quitter Platine"), #selector(quit), key: "q")
     }
+
+    @objc private func openSupport() { Support.open() }
 
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, key: String = "") {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)

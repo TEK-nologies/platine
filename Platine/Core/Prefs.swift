@@ -328,7 +328,7 @@ final class Prefs: ObservableObject {
         lyricsOnDesktop = d.bool(forKey: "lyricsOnDesktop")
         lyricsOnLockScreen = d.bool(forKey: "lyricsOnLockScreen")
 
-        deviceFinish = DeviceFinish(rawValue: d.string(forKey: "deviceFinish") ?? "") ?? .walnut
+        deviceFinish = DeviceFinish(rawValue: d.string(forKey: "deviceFinish") ?? "") ?? .satin
         desktopStyle = DesktopStyle(rawValue: d.string(forKey: "desktopStyle") ?? "") ?? .turntable
         desktopScreen = d.string(forKey: "desktopScreen") ?? ""
         desktopPosition = DesktopPosition(rawValue: d.string(forKey: "desktopPosition") ?? "") ?? .bottomRight

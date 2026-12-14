@@ -84,7 +84,7 @@ final class RadioSetView: DeckView {
     override func buildLayers() {
         titleClip.masksToBounds = true
         titleClip.addSublayer(titleText)
-        eyeShadow.fillColor = Materials.rgb(0.015, 0.09, 0.04, 0.9)
+        eyeShadow.fillColor = Materials.gray(0.06, 0.9)
         [scaleLayer, needle, titleClip, glass, eyeFace, eyeShadow, eyeCap].forEach { body.addSublayer($0) }
         knobs.forEach { body.addSublayer($0) }
         knobGloss.forEach { body.addSublayer($0) }
@@ -98,24 +98,13 @@ final class RadioSetView: DeckView {
     }
 
     private var look: Look {
-        switch state.finish {
-        case .walnut:       // verre ambré
-            return Look(glassTop: Materials.rgb(0.99, 0.80, 0.42), glassBottom: Materials.rgb(0.80, 0.49, 0.16),
-                        ink: Materials.rgb(0.22, 0.10, 0.03), accent: Materials.rgb(0.55, 0.10, 0.04),
-                        needle: Materials.rgb(0.78, 0.05, 0.03))
-        case .satin:        // verre noir, sérigraphie dorée
-            return Look(glassTop: Materials.rgb(0.13, 0.10, 0.07), glassBottom: Materials.rgb(0.05, 0.04, 0.03),
-                        ink: Materials.rgb(0.98, 0.80, 0.45), accent: Materials.rgb(1, 0.93, 0.74),
-                        needle: Materials.rgb(1.0, 0.22, 0.14))
-        case .aluminium:    // verre vert d'eau, froid
-            return Look(glassTop: Materials.rgb(0.78, 0.95, 0.91), glassBottom: Materials.rgb(0.40, 0.68, 0.66),
-                        ink: Materials.rgb(0.03, 0.16, 0.18), accent: Materials.rgb(0.02, 0.30, 0.34),
-                        needle: Materials.rgb(0.90, 0.25, 0.02))
-        case .ivory:        // verre crème
-            return Look(glassTop: Materials.rgb(1.0, 0.97, 0.86), glassBottom: Materials.rgb(0.90, 0.82, 0.62),
-                        ink: Materials.rgb(0.16, 0.20, 0.22), accent: Materials.rgb(0.62, 0.16, 0.10),
-                        needle: Materials.rgb(0.80, 0.08, 0.05))
+        let orange = Materials.rgb(1.0, 0.50, 0.16)
+        if state.finish.isLight {
+            return Look(glassTop: Materials.gray(0.98), glassBottom: Materials.gray(0.90),
+                        ink: Materials.gray(0.14), accent: Materials.gray(0.35), needle: orange)
         }
+        return Look(glassTop: Materials.gray(0.11), glassBottom: Materials.gray(0.05),
+                    ink: Materials.gray(0.90), accent: Materials.gray(0.65), needle: orange)
     }
 
     // MARK: - Décor fixe
@@ -142,39 +131,11 @@ final class RadioSetView: DeckView {
     }
 
     private var engraving: CGColor {
-        state.finish == .ivory ? Materials.gray(0.08) : Materials.rgb(0.99, 0.93, 0.78)
+        Materials.gray(state.finish.isLight ? 0.18 : 0.88)
     }
 
     private func label(_ ctx: CGContext, _ s: String, at p: CGPoint) {
         Materials.text(s, in: ctx, center: p, size: 7.5, weight: .semibold, color: engraving, font: "Futura-Medium", kern: 1.6)
-    }
-
-    private var grilleShape: CGPath { cabinetPath(Layout.grille, top: 26, bottom: 8) }
-
-    private func drawCloth(_ ctx: CGContext, _ r: CGRect) {
-        let base: CGColor, warp: CGColor, weft: CGColor
-        switch state.finish {
-        case .walnut: (base, warp, weft) = (Materials.rgb(0.45, 0.34, 0.18), Materials.rgb(0.90, 0.74, 0.42, 0.55),
-                                            Materials.rgb(0.16, 0.10, 0.04, 0.55))
-        case .satin: (base, warp, weft) = (Materials.gray(0.17), Materials.gray(0.62, 0.45), Materials.gray(0, 0.6))
-        default: (base, warp, weft) = (Materials.rgb(0.55, 0.13, 0.10), Materials.rgb(0.93, 0.45, 0.33, 0.5),
-                                       Materials.rgb(0.20, 0.02, 0.02, 0.55))
-        }
-        ctx.setFillColor(base)
-        ctx.fill(r)
-        var rng = SeededRandom(seed: 41)
-        var x = r.minX
-        while x < r.maxX {
-            ctx.setFillColor(warp.copy(alpha: warp.alpha * CGFloat(0.5 + 0.5 * rng.next())) ?? warp)
-            ctx.fill(CGRect(x: x, y: r.minY, width: 1.3, height: r.height))
-            x += 3
-        }
-        var y = r.minY
-        while y < r.maxY {
-            ctx.setFillColor(weft.copy(alpha: weft.alpha * CGFloat(0.5 + 0.5 * rng.next())) ?? weft)
-            ctx.fill(CGRect(x: r.minX, y: y, width: r.width, height: 1.3))
-            y += 3.2
-        }
     }
 
     private func drawDialFrame(_ ctx: CGContext) {
@@ -185,7 +146,7 @@ final class RadioSetView: DeckView {
         Materials.linear(ctx, [look.glassTop, look.glassBottom], [0, 1],
                          from: CGPoint(x: r.midX, y: r.maxY), to: CGPoint(x: r.midX, y: r.minY))
         // Deux ampoules derrière le verre.
-        let bulb = state.finish == .satin ? Materials.rgb(1, 0.66, 0.28, 0.22) : Materials.gray(1, 0.42)
+        let bulb = Materials.gray(1, state.finish.isLight ? 0.35 : 0.07)
         for x in [r.minX + 108, r.maxX - 108] {
             Materials.radial(ctx, [bulb, bulb.copy(alpha: 0) ?? bulb], [0, 1], center: CGPoint(x: x, y: r.midY), radius: 118)
         }
@@ -211,10 +172,6 @@ final class RadioSetView: DeckView {
 
     /// Métal poli : laiton sur le noyer et l'ivoire, chrome sinon.
     private func metalColors() -> [CGColor] {
-        if state.finish == .walnut || state.finish == .ivory {
-            return [Materials.rgb(1.0, 0.91, 0.66), Materials.rgb(0.70, 0.52, 0.24),
-                    Materials.rgb(0.90, 0.74, 0.42), Materials.rgb(0.45, 0.31, 0.12)]
-        }
         return [Materials.gray(0.97), Materials.gray(0.56), Materials.gray(0.82), Materials.gray(0.34)]
     }
 
@@ -336,9 +293,9 @@ final class RadioSetView: DeckView {
         let c = Layout.eye
         ctx.addEllipse(in: circle(c, 23))
         ctx.clip()
-        Materials.radial(ctx, [Materials.rgb(0.78, 1.0, 0.62), Materials.rgb(0.24, 0.93, 0.36), Materials.rgb(0.03, 0.42, 0.17)],
+        Materials.radial(ctx, [Materials.gray(1), Materials.gray(0.78), Materials.gray(0.30)],
                          [0, 0.55, 1], center: c, radius: 24)
-        ctx.setStrokeColor(Materials.rgb(0, 0.2, 0.05, 0.22))
+        ctx.setStrokeColor(Materials.gray(0, 0.20))
         ctx.setLineWidth(0.6)
         for i in 0..<60 {
             let a = CGFloat(i) * .pi / 30
@@ -367,13 +324,7 @@ final class RadioSetView: DeckView {
     /// Molette crantée : jupe striée et chapeau de métal tourné, repère blanc.
     private func drawKnob(_ ctx: CGContext, at c: CGPoint) {
         let radius = Layout.knobRadius
-        let body: CGColor, ridge: CGColor
-        switch state.finish {
-        case .walnut: (body, ridge) = (Materials.rgb(0.16, 0.09, 0.05), Materials.rgb(0.52, 0.34, 0.2))
-        case .satin: (body, ridge) = (Materials.rgb(0.86, 0.82, 0.70), Materials.rgb(0.99, 0.96, 0.86))
-        case .aluminium: (body, ridge) = (Materials.gray(0.55), Materials.gray(0.93))
-        case .ivory: (body, ridge) = (Materials.rgb(0.45, 0.09, 0.07), Materials.rgb(0.80, 0.32, 0.25))
-        }
+        let body = Materials.gray(state.finish.isLight ? 0.66 : 0.22), ridge = Materials.gray(state.finish.isLight ? 0.94 : 0.55)
         ctx.setFillColor(body)
         ctx.fillEllipse(in: circle(c, radius - 1.5))
         let teeth = 40
@@ -419,14 +370,13 @@ final class RadioSetView: DeckView {
         ctx.saveGState()
         ctx.addPath(path)
         ctx.clip()
-        let colors: [CGColor] = state.finish == .aluminium
-            ? [Materials.gray(0.22), Materials.gray(0.13), Materials.gray(0.34), Materials.gray(0.08)]
-            : [Materials.rgb(0.99, 0.97, 0.90), Materials.rgb(0.90, 0.86, 0.74),
-               Materials.rgb(0.98, 0.95, 0.85), Materials.rgb(0.62, 0.56, 0.43)]
+        let colors: [CGColor] = state.finish.isLight
+            ? [Materials.gray(0.95), Materials.gray(0.84), Materials.gray(0.93), Materials.gray(0.62)]
+            : [Materials.gray(0.24), Materials.gray(0.15), Materials.gray(0.34), Materials.gray(0.08)]
         Materials.linear(ctx, colors, [0, 0.66, 0.74, 1],
                          from: CGPoint(x: cap.midX, y: cap.maxY), to: CGPoint(x: cap.midX, y: cap.minY))
         ctx.restoreGState()
-        let ink = state.finish == .aluminium ? Materials.gray(0.95) : Materials.gray(0.13)
+        let ink = Materials.gray(state.finish.isLight ? 0.14 : 0.92)
         let symbols = ["backward.end.fill", "playpause.fill", "forward.end.fill"]
         symbol(ctx, symbols[index], center: CGPoint(x: cap.midX, y: cap.midY + 3), height: 11, color: ink)
     }

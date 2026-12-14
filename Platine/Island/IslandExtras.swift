@@ -151,6 +151,7 @@ struct TimerCountdown: View {
             }
         }
         .font(font.monospacedDigit())
+        .contentTransition(.numericText(countsDown: true))
         .multilineTextAlignment(.trailing)
     }
 }
