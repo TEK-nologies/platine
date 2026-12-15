@@ -17,6 +17,8 @@ Free, open source, no account, no tracking.
 curl -fsSL https://raw.githubusercontent.com/TEK-nologies/platine/main/install.sh | bash
 ```
 
+<p align="center"><a href="https://ko-fi.com/teknologie"><img src="https://img.shields.io/badge/Ko--fi-offer%20a%20disc-FF8C32?logo=kofi&logoColor=white" alt="Ko-fi"></a></p>
+
 <p align="center">
 macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTube videos in your browser
 </p>
@@ -94,7 +96,7 @@ Tests: `xcodebuild -project Platine.xcodeproj -scheme Platine -derivedDataPath b
 
 Platine is free and open source, and will stay that way. If you like it: star the repository, tell a friend, or open an
 [issue](../../issues) with a bug or an idea. **Settings › Support Platine** in the app has the same links (and a way to
-leave a tip once a donation page exists).
+leave a tip on [Ko-fi](https://ko-fi.com/teknologie)).
 
 ## Permissions
 
