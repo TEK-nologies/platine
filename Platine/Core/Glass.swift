@@ -1,27 +1,18 @@
 import SwiftUI
 
-/// Liquid Glass (macOS 26 et après), avec un repli sobre sur macOS 14 et 15.
-/// Tout le reste de l'app reste identique : le verre ne sert qu'aux éléments qui bougent sous le doigt.
+/// Liquid Glass, uniquement si l'utilisateur l'a choisi dans Réglages › Île › Apparence, sur macOS 26 et après.
+/// Principes d'Apple respectés : le verre reste sur la couche des commandes (ici, l'onglet actif de l'île),
+/// jamais sur le contenu ; un seul élément, sans empilement ; et il disparaît si « Réduire la transparence »
+/// est activé dans Accessibilité. Dans tous les autres cas, la pastille discrète d'avant s'affiche.
 struct GlassCapsule: View {
-    var tint: Color = .white
-    var body: some View {
-        if #available(macOS 26, *) {
-            Color.clear.glassEffect(.regular.tint(tint.opacity(0.10)), in: .capsule)
-        } else {
-            Capsule().fill(tint.opacity(0.14))
-        }
-    }
-}
+    @ObservedObject private var prefs = Prefs.shared
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-/// Regroupe plusieurs éléments de verre pour qu'ils fusionnent et se déplacent ensemble.
-struct GlassGroup<Content: View>: View {
-    var spacing: CGFloat = 6
-    @ViewBuilder var content: () -> Content
     var body: some View {
-        if #available(macOS 26, *) {
-            GlassEffectContainer(spacing: spacing) { content() }
+        if #available(macOS 26, *), prefs.liquidGlass, !reduceTransparency {
+            Color.clear.glassEffect(.regular, in: .capsule)
         } else {
-            content()
+            Capsule().fill(.white.opacity(0.14))
         }
     }
 }

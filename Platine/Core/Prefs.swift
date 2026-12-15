@@ -170,6 +170,8 @@ final class Prefs: ObservableObject {
     @Published var timerEnabled: Bool { didSet { d.set(timerEnabled, forKey: "timerEnabled") } }
     @Published var islandPeekOnTrackChange: Bool { didSet { d.set(islandPeekOnTrackChange, forKey: "islandPeekOnTrackChange") } }
     @Published var islandSystemHUD: Bool { didSet { d.set(islandSystemHUD, forKey: "islandSystemHUD") } }
+    /// Liquid Glass : désactivé tant que l'utilisateur ne l'a pas choisi (macOS 26 et après seulement).
+    @Published var liquidGlass: Bool { didSet { d.set(liquidGlass, forKey: "liquidGlass") } }
     @Published var islandHaptics: Bool { didSet { d.set(islandHaptics, forKey: "islandHaptics") } }
     @Published var mirrorEnabled: Bool { didSet { d.set(mirrorEnabled, forKey: "mirrorEnabled") } }
 
@@ -239,6 +241,7 @@ final class Prefs: ObservableObject {
             "islandPeekOnTrackChange": true,
             "islandSystemHUD": true,
             "islandHaptics": true,
+            "liquidGlass": false,
             "mirrorEnabled": true,
             "weatherUseLocation": true,
             "islandEnabled": true,
@@ -305,6 +308,7 @@ final class Prefs: ObservableObject {
         islandPeekOnTrackChange = d.bool(forKey: "islandPeekOnTrackChange")
         islandSystemHUD = d.bool(forKey: "islandSystemHUD")
         islandHaptics = d.bool(forKey: "islandHaptics")
+        liquidGlass = d.bool(forKey: "liquidGlass")
         mirrorEnabled = d.bool(forKey: "mirrorEnabled")
         weatherUseLocation = d.bool(forKey: "weatherUseLocation")
 

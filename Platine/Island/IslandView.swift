@@ -281,7 +281,7 @@ struct IslandRootView: View {
 
     /// Onglets : simples symboles, l'actif en blanc sur une pastille discrète (pas de gros boutons).
     private var tabPicker: some View {
-        GlassGroup(spacing: 4) { HStack(spacing: 2) {
+        HStack(spacing: 2) {
             ForEach(IslandTab.enabled) { tab in
                 Button { state.tab = tab } label: {
                     Image(systemName: tab.symbol)
@@ -299,7 +299,7 @@ struct IslandRootView: View {
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(currentTab == tab ? [.isSelected] : [])
             }
-        } }
+        }
         .accessibilityElement(children: .contain)
     }
 

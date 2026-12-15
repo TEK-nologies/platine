@@ -217,6 +217,9 @@ private struct IslandSettings: View {
                 SliderRow(title: String(localized: "Largeur des ailes"), value: $prefs.islandWingWidth, range: 30...90, step: 2) { "\(Int($0)) pt" }
                 SliderRow(title: String(localized: "Arrondi"), value: $prefs.islandCornerRadius, range: 10...40, step: 1) { "\(Int($0))" }
                 Toggle(String(localized: "Couleur tirée de la pochette"), isOn: $prefs.islandUseArtworkColor)
+                if #available(macOS 26, *) {
+                    Toggle(String(localized: "Liquid Glass (macOS 26)"), isOn: $prefs.liquidGlass)
+                }
                 if !prefs.islandUseArtworkColor {
                     ColorPicker("Couleur d'accent", selection: hexColorBinding($prefs.islandAccentHex), supportsOpacity: false)
                 }
