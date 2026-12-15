@@ -4,7 +4,7 @@ import Combine
 import ServiceManagement
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, permissions, island, lyrics, desktop, glow, lock, face, weather, sounds, diary, mac
+    case general, permissions, island, lyrics, desktop, glow, lock, face, weather, sounds, diary, mac, support
     var id: String { rawValue }
 
     var title: String {
@@ -21,6 +21,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .weather: return String(localized: "Météo")
         case .sounds: return String(localized: "Sons du clavier")
         case .diary: return String(localized: "Journal d'écoute")
+        case .support: return String(localized: "Soutenir Platine")
         }
     }
 
@@ -38,6 +39,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .weather: return "cloud.sun"
         case .sounds: return "keyboard"
         case .diary: return "book"
+        case .support: return "heart"
         }
     }
 }
@@ -68,6 +70,7 @@ struct SettingsView: View {
                     case .weather: WeatherSettings()
                     case .sounds: SoundSettings()
                     case .diary: DiarySettings()
+                    case .support: SupportSettings()
                     }
                 }
                 .padding(.vertical, 8)
@@ -133,13 +136,6 @@ private struct GeneralSettings: View {
                     }
                 Picker("Lecteur", selection: $prefs.preferredPlayer) {
                     ForEach(PreferredPlayer.allCases) { Text($0.label).tag($0) }
-                }
-            }
-            if Support.url != nil {
-                Section {
-                    LabeledContent(String(localized: "Platine est gratuite et open source.")) {
-                        Button(String(localized: "Soutenir Platine…")) { Support.open() }
-                    }
                 }
             }
             Section(String(localized: "En ce moment")) {
@@ -719,5 +715,76 @@ private struct DiarySettings: View {
         .confirmationDialog(String(localized: "Effacer tout le journal d'écoute ?"), isPresented: $confirmClear) {
             Button("Effacer", role: .destructive) { diary.clear() }
         }
+    }
+}
+
+// MARK: - Soutenir
+
+/// Platine est gratuite et open source : les dons sont libres, les autres coups de pouce aussi.
+private struct SupportSettings: View {
+    @ObservedObject var diary = ListeningDiary.shared
+    private let repo = URL(string: "https://github.com/TEK-nologies/platine")!
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 14) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable().frame(width: 52, height: 52)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(String(localized: "Platine est gratuite, ouverte, et le restera."))
+                            .font(.headline)
+                        Text(diary.entries.isEmpty
+                             ? String(localized: "Pas d'abonnement, pas de pub, rien n'est envoyé : juste de la musique sur votre Mac.")
+                             : String(localized: "Elle a tourné pour \(diary.entries.count) écoutes. Pas d'abonnement, pas de pub, rien n'est envoyé."))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                gift("cup.and.saucer.fill", String(localized: "Un café pour la platine"),
+                     String(localized: "Elle tourne vite, il faut bien la tenir éveillée."))
+                gift("opticaldisc.fill", String(localized: "Une face B"),
+                     String(localized: "De quoi dessiner le prochain appareil, du bouton au dernier reflet."))
+                gift("hifispeaker.2.fill", String(localized: "Un jukebox"),
+                     String(localized: "Pour que les mises à jour continuent, longtemps."))
+            } header: {
+                Text(String(localized: "Un don, si ça vous fait plaisir"))
+            } footer: {
+                if Support.url == nil {
+                    Text(String(localized: "La page de dons arrive bientôt. En attendant, il y a d'autres façons d'aider, juste en dessous."))
+                } else {
+                    Text(String(localized: "Le don est libre et ne débloque rien : Platine est la même pour tout le monde."))
+                }
+            }
+            Section(String(localized: "Sans dépenser un euro")) {
+                Link(destination: repo) { Label(String(localized: "Mettre une étoile sur GitHub"), systemImage: "star") }
+                ShareLink(item: repo, message: Text(String(localized: "Platine : ta musique dans l'encoche du Mac, sur le bureau et sur l'écran verrouillé."))) {
+                    Label(String(localized: "En parler à un ami"), systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.borderless)
+                Link(destination: repo.appendingPathComponent("issues")) {
+                    Label(String(localized: "Signaler un défaut ou proposer une idée"), systemImage: "bubble.left.and.exclamationmark.bubble.right")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func gift(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(.orange).frame(width: 28)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if Support.url != nil {
+                Button(String(localized: "Offrir")) { Support.open() }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

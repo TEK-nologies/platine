@@ -9,6 +9,14 @@ Gratuit, open source, sans compte ni pistage.
 
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
+<p align="center"><img src="docs/appareils.gif" width="480" alt="Les lecteurs de Platine en mouvement : platine, cassette, radio, CD, magnétophone, juke-box…"></p>
+
+<p align="center"><a href="https://github.com/TEK-nologies/platine/releases/latest/download/Platine.zip"><b>Télécharger pour Mac</b></a> · ou dans le Terminal :</p>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TEK-nologies/platine/main/install.sh | bash
+```
+
 <p align="center">
 macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouTube du navigateur
 </p>
@@ -24,7 +32,7 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 
 | | |
 |---|---|
-| **L'île** | Une « île dynamique » dans l'encoche (ou en haut de l'écran sur un Mac sans encoche). Elle s'ouvre au survol avec des ressorts : pochette, titre, barre de progression réglable, commandes, ligne de paroles. Onglets : Agenda, Météo, Minuteur (avec arrêt de la musique à la fin), Étagère (glisser des fichiers, AirDrop), Miroir, Système. Aperçu à chaque nouveau morceau, volume et charge. |
+| **L'île** | Une île dans l'encoche (ou en haut de l'écran sur un Mac sans encoche). Elle s'ouvre au survol avec des ressorts : pochette, titre, barre de progression réglable, commandes, ligne de paroles. Onglets : Agenda (un clic ouvre l'événement), Météo, Minuteur et chronomètre (le minuteur peut arrêter la musique à la fin), Étagère (glisser des fichiers, AirDrop), Miroir, Système. Aperçu à chaque nouveau morceau, volume et charge. |
 | **La platine** | Sur le bureau, un tourne-disque à courroie dessiné en Core Animation : poulie du moteur, plateau qui prend sa vitesse et ralentit, bras à contrepoids qui avance avec le morceau, lève-bras amorti, son du diamant qui se pose. À la souris : faire tourner le disque pour avancer/reculer, poser le bras pour aller à un moment, lever le lève-bras pour mettre en pause, 33/45 tours. |
 | **Les autres appareils** | Neuf lecteurs en plus de la platine (cassette, radio, CD, baladeur CD, magnétophone à bandes, juke-box, MiniDisc, baladeur à molette, clé MP3), en quatre finitions sobres : noir, graphite, argent, blanc. La couleur vient de la pochette. |
 | **Les ambiances** | Un appareil, une finition et un fond d'écran par mode de concentration (Réglages Système › Concentration › Filtres › Platine). |
@@ -46,17 +54,23 @@ macOS 14.2 ou plus · Apple Silicon et Intel · Spotify, Musique et vidéos YouT
 
 ## Installer
 
-### Version prête à l'emploi
+### En une ligne (recommandé)
 
-1. Téléchargez `Platine.zip` dans les [Releases](../../releases) et décompressez-le.
-2. Glissez **Platine.app** dans **Applications**.
-3. Premier lancement : l'app n'est pas notarisée par Apple (c'est un projet gratuit, sans compte développeur payant).
-   macOS affiche donc un avertissement. Ouvrez **Réglages Système › Confidentialité et sécurité**, puis **Ouvrir quand même**.
-   Ou, dans le Terminal :
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Platine.app
-   ```
-4. L'assistant de bienvenue détecte votre Mac (encoche ou non, caméra, lecteurs installés) et vous guide pour les autorisations.
+```bash
+curl -fsSL https://raw.githubusercontent.com/TEK-nologies/platine/main/install.sh | bash
+```
+
+Le script télécharge la dernière version, vérifie son empreinte SHA-256, copie **Platine.app** dans Applications et
+l'ouvre. Le fichier arrive par `curl` et non par un navigateur : macOS n'affiche donc aucun avertissement « app
+téléchargée ». Le script est court : [lisez-le](install.sh) avant de le lancer.
+
+### À la main
+
+1. Téléchargez `Platine.zip` dans les [Releases](../../releases), décompressez-le et glissez **Platine.app** dans **Applications**.
+2. Premier lancement : l'app n'est pas notarisée par Apple (projet gratuit, sans compte développeur payant), macOS
+   affiche donc un avertissement. Ouvrez **Réglages Système › Confidentialité et sécurité** puis **Ouvrir quand même**,
+   ou lancez `xattr -dr com.apple.quarantine /Applications/Platine.app`.
+3. L'assistant de bienvenue détecte votre Mac (encoche ou non, caméra, lecteurs installés) et vous guide pour les autorisations.
 
 ### Compiler soi-même
 
@@ -73,6 +87,12 @@ dans votre trousseau, il signe avec : macOS garde alors les autorisations d'une 
 Sinon il signe « ad hoc » et il faudra redonner l'autorisation Accessibilité après chaque mise à jour.
 
 Tests : `xcodebuild -project Platine.xcodeproj -scheme Platine -derivedDataPath build test`
+
+## Soutenir
+
+Platine est gratuite et open source, et le restera. Si elle vous plaît : une étoile sur le dépôt, un mot à un ami, ou une
+[issue](../../issues) avec un défaut ou une idée. **Réglages › Soutenir Platine** propose les mêmes liens dans l'app
+(et de quoi laisser un pourboire dès qu'une page de dons existera).
 
 ## Autorisations
 

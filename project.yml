@@ -27,8 +27,8 @@ targets:
         CFBundleDevelopmentRegion: fr
         CFBundleLocalizations: [fr, en]
         PlatineDonationURL: ""   # page de dons (https://…) ; vide = pas de bouton
-        CFBundleShortVersionString: "1.3"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "1.4"
+        CFBundleVersion: "5"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.music
         NSHumanReadableCopyright: Projet open source indépendant (licence MIT).

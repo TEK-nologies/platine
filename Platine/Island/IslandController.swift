@@ -17,6 +17,18 @@ enum IslandTab: String, CaseIterable, Identifiable {
         }
     }
 
+    var title: String {
+        switch self {
+        case .music: return String(localized: "Musique")
+        case .calendar: return String(localized: "Agenda")
+        case .weather: return String(localized: "Météo")
+        case .timer: return String(localized: "Minuteur et chronomètre")
+        case .shelf: return String(localized: "Étagère")
+        case .mirror: return String(localized: "Miroir")
+        case .system: return String(localized: "Réglages du Mac")
+        }
+    }
+
     /// Onglets activés dans les réglages.
     static var enabled: [IslandTab] {
         let p = Prefs.shared

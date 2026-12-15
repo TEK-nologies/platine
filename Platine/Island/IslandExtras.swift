@@ -137,6 +137,36 @@ final class TimerStore: ObservableObject {
     }
 }
 
+/// Chronomètre : un instant de départ et un temps cumulé, rien ne tourne entre deux affichages.
+final class StopwatchStore: ObservableObject {
+    static let shared = StopwatchStore()
+    @Published private(set) var startedAt: Date?          // en marche
+    @Published private(set) var accumulated: TimeInterval = 0
+    @Published private(set) var laps: [TimeInterval] = []   // temps cumulés à chaque tour
+
+    var isRunning: Bool { startedAt != nil }
+    var isActive: Bool { isRunning || accumulated > 0 }
+
+    func elapsed(at now: Date = Date()) -> TimeInterval { accumulated + (startedAt.map { now.timeIntervalSince($0) } ?? 0) }
+
+    func toggle() {
+        if let s = startedAt { accumulated += Date().timeIntervalSince(s); startedAt = nil } else { startedAt = Date() }
+    }
+    func lap() { guard isRunning else { return }; laps.append(elapsed()) }
+    func reset() { startedAt = nil; accumulated = 0; laps = [] }
+
+    /// Durée du dernier tour (ou du temps écoulé s'il n'y en a pas encore).
+    func lastLap(at now: Date = Date()) -> (number: Int, duration: TimeInterval) {
+        let total = elapsed(at: now), previous = laps.last ?? 0
+        return (laps.count + 1, total - previous)
+    }
+
+    static func format(_ t: TimeInterval) -> String {
+        let cs = Int((t * 100).rounded(.down)), m = cs / 6000, s = (cs / 100) % 60
+        return String(format: "%02d:%02d,%02d", m, s, cs % 100)
+    }
+}
+
 /// Compte à rebours qui se met à jour tout seul (aucun redessin de l'île chaque seconde).
 struct TimerCountdown: View {
     @ObservedObject var store = TimerStore.shared
@@ -180,65 +210,112 @@ struct TimerBubble: View {
     }
 }
 
-/// Onglet Minuteur, façon Apple : gros chiffres orange, bouton pause orange et bouton annuler gris ;
-/// au repos, des durées rondes à toucher.
+/// Onglet Minuteur et Chrono, façon Apple : gros chiffres orange, boutons ronds ; au repos, des durées rondes à toucher.
 struct TimerTab: View {
     @ObservedObject var store = TimerStore.shared
+    @ObservedObject var watch = StopwatchStore.shared
     @ObservedObject var prefs = Prefs.shared
+    @AppStorage("timerTabMode") private var chrono = false
 
     var body: some View {
-        if store.isActive {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(store.isRunning ? (prefs.timerStopsMusic ? String(localized: "Arrêt de la musique dans") : "Minuteur") : String(localized: "En pause"))
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.orange.opacity(0.85))
-                    TimerCountdown(font: .system(size: 40, weight: .regular))
-                        .foregroundStyle(.orange)
-                        .fixedSize()
-                }
-                Spacer(minLength: 0)
-                roundButton(store.isRunning ? "pause.fill" : "play.fill", fg: .orange, bg: Color.orange.opacity(0.25)) {
-                    store.isRunning ? store.pause() : store.resume()
-                }
-                roundButton("xmark", fg: .white, bg: .white.opacity(0.18)) { store.cancel() }
+        // Un minuteur en cours reste affiché même si le chrono était choisi, et inversement.
+        let showChrono = store.isActive ? false : (chrono || watch.isActive)
+        Group {
+            if showChrono { chronoBody } else if store.isActive { runningBody } else { idleBody }
+        }
+        .frame(maxHeight: .infinity)
+        .animation(Motion.reduced ? .easeOut(duration: 0.2) : IslandController.morph, value: showChrono)
+    }
+
+    // MARK: Minuteur
+
+    private var runningBody: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(store.isRunning ? (prefs.timerStopsMusic ? String(localized: "Arrêt de la musique dans") : "Minuteur") : String(localized: "En pause"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.orange.opacity(0.85))
+                TimerCountdown(font: .system(size: 40, weight: .regular))
+                    .foregroundStyle(.orange)
+                    .fixedSize()
             }
-            .frame(maxHeight: .infinity)
-        } else {
-            HStack(spacing: 10) {
-                ForEach([1, 5, 10, 25, 45], id: \.self) { m in
-                    Button { store.start(minutes: Double(m)) } label: {
-                        VStack(spacing: -1) {
-                            Text("\(m)").font(.system(size: 16, weight: .semibold))
-                            Text("min").font(.system(size: 8, weight: .medium)).foregroundStyle(.white.opacity(0.55))
-                        }
-                        .foregroundStyle(.white)
-                        .frame(width: 46, height: 46)
-                        .background(Circle().fill(.white.opacity(0.13)))
-                        .contentShape(Circle())
-                    }
-                    .buttonStyle(PressScaleStyle())
-                }
-                Spacer(minLength: 0)
-                // Minuteur de sommeil : la musique s'arrête à la fin du compte à rebours.
-                Button { prefs.timerStopsMusic.toggle() } label: {
-                    Image(systemName: prefs.timerStopsMusic ? "moon.zzz.fill" : "moon.zzz")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(prefs.timerStopsMusic ? .black : .orange)
-                        .frame(width: 46, height: 46)
-                        .background(Circle().fill(prefs.timerStopsMusic ? Color.orange : Color.orange.opacity(0.22)))
-                        .contentShape(Circle())
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(PressScaleStyle())
-                .help(prefs.timerStopsMusic ? String(localized: "La musique s'arrêtera à la fin du minuteur") : String(localized: "Arrêter la musique à la fin du minuteur"))
+            Spacer(minLength: 0)
+            roundButton(store.isRunning ? "pause.fill" : "play.fill", fg: .orange, bg: Color.orange.opacity(0.25),
+                        label: store.isRunning ? String(localized: "Mettre en pause") : String(localized: "Reprendre")) {
+                store.isRunning ? store.pause() : store.resume()
             }
-            .frame(maxHeight: .infinity)
+            roundButton("xmark", fg: .white, bg: .white.opacity(0.18), label: String(localized: "Annuler le minuteur")) { store.cancel() }
         }
     }
 
-    private func roundButton(_ symbol: String, fg: Color, bg: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private var idleBody: some View {
+        HStack(spacing: 10) {
+            ForEach([1, 5, 10, 25], id: \.self) { m in
+                Button { Haptics.tap(); store.start(minutes: Double(m)) } label: {
+                    VStack(spacing: -1) {
+                        Text("\(m)").font(.system(size: 16, weight: .semibold))
+                        Text("min").font(.system(size: 8, weight: .medium)).foregroundStyle(.white.opacity(0.55))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(.white.opacity(0.13)))
+                    .contentShape(Circle())
+                }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel(String(localized: "Minuteur de \(m) minutes"))
+            }
+            Spacer(minLength: 0)
+            // Minuteur de sommeil : la musique s'arrête à la fin du compte à rebours.
+            Button { Haptics.tap(); prefs.timerStopsMusic.toggle() } label: {
+                Image(systemName: prefs.timerStopsMusic ? "moon.zzz.fill" : "moon.zzz")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(prefs.timerStopsMusic ? .black : .orange)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(prefs.timerStopsMusic ? Color.orange : Color.orange.opacity(0.22)))
+                    .contentShape(Circle())
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(PressScaleStyle())
+            .help(prefs.timerStopsMusic ? String(localized: "La musique s'arrêtera à la fin du minuteur") : String(localized: "Arrêter la musique à la fin du minuteur"))
+            .accessibilityLabel(String(localized: "Arrêter la musique à la fin du minuteur"))
+            .accessibilityValue(prefs.timerStopsMusic ? String(localized: "activé") : String(localized: "désactivé"))
+            roundButton("stopwatch", fg: .white, bg: .white.opacity(0.13), label: String(localized: "Passer au chronomètre")) { chrono = true }
+        }
+    }
+
+    // MARK: Chrono
+
+    private var chronoBody: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !watch.isRunning)) { ctx in
+                    VStack(alignment: .leading, spacing: 0) {
+                    Text(watch.laps.isEmpty && !watch.isActive ? String(localized: "Chronomètre") : "Tour \(watch.lastLap(at: ctx.date).number) · \(StopwatchStore.format(watch.lastLap(at: ctx.date).duration))")
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.55))
+                    Text(StopwatchStore.format(watch.elapsed(at: ctx.date)))
+                        .font(.system(size: 40, weight: .regular).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .fixedSize()
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            if watch.isRunning {
+                roundButton("flag", fg: .white, bg: .white.opacity(0.18), label: String(localized: "Tour")) { watch.lap() }
+            } else if watch.isActive {
+                roundButton("arrow.counterclockwise", fg: .white, bg: .white.opacity(0.18), label: String(localized: "Remettre à zéro")) { watch.reset() }
+            } else {
+                roundButton("timer", fg: .white, bg: .white.opacity(0.13), label: String(localized: "Passer au minuteur")) { chrono = false }
+            }
+            roundButton(watch.isRunning ? "pause.fill" : "play.fill", fg: watch.isRunning ? .orange : .black,
+                        bg: watch.isRunning ? Color.orange.opacity(0.25) : .orange,
+                        label: watch.isRunning ? String(localized: "Arrêter le chronomètre") : String(localized: "Démarrer le chronomètre")) { watch.toggle() }
+        }
+    }
+
+    private func roundButton(_ symbol: String, fg: Color, bg: Color, label: String, action: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); action() } label: {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(fg)
@@ -248,6 +325,7 @@ struct TimerTab: View {
                 .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
     }
 }
 

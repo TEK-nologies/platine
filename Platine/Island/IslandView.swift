@@ -254,8 +254,7 @@ struct IslandRootView: View {
                 case .calendar: CalendarTab()
                 case .weather: WeatherTab()
                 case .mirror:
-                    MirrorView()
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    MirrorTab()
                 case .system: SystemTab(accent: accent)
                 case .timer: TimerTab()
                 case .shelf: ShelfTab()
@@ -297,13 +296,16 @@ struct IslandRootView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(currentTab == tab ? [.isSelected] : [])
             }
         }
+        .accessibilityElement(children: .contain)
     }
 
     @Namespace private var tabNamespace
 
-    /// Disposition du lecteur de l'île dynamique d'Apple : pochette et titres en haut, barres à droite,
+    /// Disposition du lecteur de l'île d'iOS : pochette et titres en haut, barres à droite,
     /// barre de progression avec les temps de part et d'autre, commandes centrées.
     private var musicTab: some View {
         VStack(spacing: 10) {
@@ -364,6 +366,7 @@ struct IslandRootView: View {
                         }
                         .buttonStyle(PressScaleStyle())
                         .help(String(localized: "Paroles en grand (⌃⌥L)"))
+                        .accessibilityLabel(String(localized: "Paroles en grand"))
                     }
                 }
                 .frame(width: 60, alignment: .trailing)
@@ -390,6 +393,7 @@ struct IslandRootView: View {
             }
             .buttonStyle(PressScaleStyle())
             .help(String(localized: "Partager ce morceau"))
+            .accessibilityLabel(String(localized: "Partager ce morceau"))
         }
     }
 
@@ -429,7 +433,12 @@ struct IslandRootView: View {
     }
 
     private func controlButton(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let label: String = { switch symbol {
+            case "backward.fill": return String(localized: "Morceau précédent")
+            case "forward.fill": return String(localized: "Morceau suivant")
+            case "pause.fill": return String(localized: "Pause")
+            default: return String(localized: "Lecture") } }()
+        return Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size))
                 .foregroundStyle(.white)
@@ -437,6 +446,7 @@ struct IslandRootView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
     }
 }
 
@@ -457,7 +467,7 @@ struct PressScaleStyle: ButtonStyle {
                 .brightness(configuration.isPressed ? -0.12 : (hovering ? 0.05 : 0))
                 .scaleEffect(configuration.isPressed ? 0.88 : (hovering ? 1.04 : 1))
                 .offset(y: configuration.isPressed ? 0.8 : 0)
-                .animation(.spring(response: 0.22, dampingFraction: 0.62), value: configuration.isPressed)
+                .animation(Motion.reduced ? .easeOut(duration: 0.1) : .spring(duration: 0.28, bounce: 0.35), value: configuration.isPressed)
                 .animation(.easeOut(duration: 0.15), value: hovering)
                 .onHover { hovering = $0 }
                 .onChange(of: configuration.isPressed) { _, pressed in
@@ -524,6 +534,7 @@ struct CalendarTab: View {
             } else {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(calendar.items) { item in
+                        Button { Launcher.app("com.apple.iCal") } label: {
                         HStack(spacing: 8) {
                             Capsule().fill(Color(nsColor: item.color)).frame(width: 3, height: 22)
                             VStack(alignment: .leading, spacing: 1) {
@@ -532,6 +543,11 @@ struct CalendarTab: View {
                             }
                             Spacer()
                         }
+                        .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressScaleStyle())
+                        .accessibilityLabel("\(item.title), \(Self.when(item))")
+                        .help(String(localized: "Ouvrir le Calendrier"))
                     }
                 }
                 .foregroundStyle(.white)
@@ -542,7 +558,7 @@ struct CalendarTab: View {
     }
 
     static func when(_ item: CalendarService.Item) -> String {
-        let day = Calendar.current.isDateInToday(item.start) ? "Aujourd'hui" : String(localized: "Demain")
+        let day = Calendar.current.isDateInToday(item.start) ? String(localized: "Aujourd'hui") : String(localized: "Demain")
         if item.isAllDay { return String(localized: "\(day) · toute la journée") }
         let start = item.start.formatted(date: .omitted, time: .shortened)
         let end = item.end.formatted(date: .omitted, time: .shortened)

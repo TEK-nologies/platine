@@ -1,6 +1,39 @@
 import SwiftUI
 import AVFoundation
 
+/// Onglet Miroir : demande l'autorisation une seule fois, et dit quoi faire quand elle est refusée.
+struct MirrorTab: View {
+    @State private var status = AVCaptureDevice.authorizationStatus(for: .video)
+
+    var body: some View {
+        Group {
+            switch status {
+            case .denied, .restricted:
+                VStack(spacing: 8) {
+                    Image(systemName: "video.slash").font(.system(size: 22)).foregroundStyle(.white.opacity(0.55))
+                    Text(String(localized: "L'accès à la caméra est désactivé pour Platine."))
+                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.7))
+                    Button(String(localized: "Ouvrir les Réglages Système")) { Launcher.privacy("Camera") }
+                        .buttonStyle(.borderedProminent).tint(.white.opacity(0.22)).controlSize(.small)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            default:
+                MirrorView()
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityLabel(String(localized: "Miroir : image de la caméra"))
+            }
+        }
+        .task {
+            // Après la demande d'autorisation, on rafraîchit l'état.
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(500))
+                let now = AVCaptureDevice.authorizationStatus(for: .video)
+                if now != status { status = now }
+            }
+        }
+    }
+}
+
 /// Miroir : l'image de la caméra dans l'île. La caméra ne tourne que pendant que l'onglet est affiché.
 struct MirrorView: NSViewRepresentable {
     func makeNSView(context: Context) -> MirrorNSView { MirrorNSView() }

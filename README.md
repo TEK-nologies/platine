@@ -9,6 +9,14 @@ Free, open source, no account, no tracking.
 
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
+<p align="center"><img src="docs/appareils.gif" width="480" alt="Platine's players in motion: turntable, cassette, radio, CD, reel-to-reel, jukebox…"></p>
+
+<p align="center"><a href="https://github.com/TEK-nologies/platine/releases/latest/download/Platine.zip"><b>Download for Mac</b></a> · or in Terminal:</p>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TEK-nologies/platine/main/install.sh | bash
+```
+
 <p align="center">
 macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTube videos in your browser
 </p>
@@ -25,7 +33,7 @@ macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTu
 
 | | |
 |---|---|
-| **The island** | A "Dynamic Island" in the notch (or at the top of the screen on Macs without one). It springs open on hover: artwork, title, scrubbable progress bar, controls, current lyric line. Tabs: Calendar, Weather, Timer (can stop the music when it ends), Shelf (drop files, AirDrop), Mirror, System. Preview on every new track, volume and charging HUDs. |
+| **The island** | An island in the notch (or at the top of the screen on Macs without one). It springs open on hover: artwork, title, scrubbable progress bar, controls, current lyric line. Tabs: Calendar (click an event to open it), Weather, Timer and stopwatch (the timer can stop the music when it ends), Shelf (drop files, AirDrop), Mirror, System. Preview on every new track, volume and charging HUDs. |
 | **The turntable** | A belt-drive record player on your desktop, drawn in Core Animation: motor pulley, platter that spins up and slows down, counterweighted tonearm that moves with the song, damped cue lever, needle-drop sound. With the mouse: spin the record to scrub, drop the arm to jump to a moment, raise the cue lever to pause, 33/45 rpm. The record slides in and out of its sleeve when the song changes. |
 | **Lyrics** | Time-synced (LRCLIB), in 5 styles including word-by-word karaoke. On the desktop they fade away when your cursor gets close, so they never get in the way. |
 | **The Stage** | Full-screen lyrics (⌃⌥L) over the drifting, blurred artwork: Apple Music–style scrolling (click a line to jump there), constellations where the whole song becomes a star map, or giant karaoke that pulses with the beat. |
@@ -44,18 +52,27 @@ macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTu
 
 <p align="center"><img src="docs/appareils.png" width="860" alt="Platine's players"></p>
 
+<p align="center"><img src="docs/ile-minuteur-chrono.png" width="420" alt="Timer, running timer and stopwatch in the island"></p>
+
 ## Install
 
-### Ready-to-use build
+### One line (recommended)
 
-1. Download `Platine.zip` from [Releases](../../releases) and unzip it.
-2. Drag **Platine.app** into **Applications**.
-3. First launch: the app is not notarized by Apple (it's a free project without a paid developer account), so macOS
-   shows a warning. Open **System Settings › Privacy & Security** and click **Open Anyway**. Or in Terminal:
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Platine.app
-   ```
-4. The welcome assistant detects your Mac (notch or not, camera, installed players) and walks you through permissions.
+```bash
+curl -fsSL https://raw.githubusercontent.com/TEK-nologies/platine/main/install.sh | bash
+```
+
+It downloads the latest release, checks its SHA-256, copies **Platine.app** to Applications and opens it. Because the
+file comes through `curl` and not a browser, macOS shows no "downloaded app" warning. The script is short:
+[read it](install.sh) before running it.
+
+### By hand
+
+1. Download `Platine.zip` from [Releases](../../releases) and unzip it. Drag **Platine.app** into **Applications**.
+2. First launch: the app is not notarized by Apple (a free project, no paid developer account), so macOS warns you.
+   Open **System Settings › Privacy & Security** and click **Open Anyway**, or run
+   `xattr -dr com.apple.quarantine /Applications/Platine.app`.
+3. The welcome assistant detects your Mac (notch or not, camera, installed players) and walks you through permissions.
 
 ### Build it yourself
 
@@ -72,6 +89,12 @@ keychain it signs with it, so macOS keeps your permissions between versions. Oth
 to grant Accessibility again after each update.
 
 Tests: `xcodebuild -project Platine.xcodeproj -scheme Platine -derivedDataPath build test`
+
+## Support
+
+Platine is free and open source, and will stay that way. If you like it: star the repository, tell a friend, or open an
+[issue](../../issues) with a bug or an idea. **Settings › Support Platine** in the app has the same links (and a way to
+leave a tip once a donation page exists).
 
 ## Permissions
 

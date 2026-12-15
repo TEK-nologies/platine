@@ -16,3 +16,22 @@ enum Support {
         if let url { NSWorkspace.shared.open(url) }
     }
 }
+
+/// Retour haptique du trackpad, réservé aux gestes qui le méritent (comme sur l'iPhone).
+enum Haptics {
+    static func tap() {
+        guard Prefs.shared.islandHaptics else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+}
+
+/// Ouvre une app d'Apple (Calendrier…) ou un volet des Réglages Système.
+enum Launcher {
+    static func app(_ bundleID: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+    static func privacy(_ pane: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") { NSWorkspace.shared.open(url) }
+    }
+}

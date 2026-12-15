@@ -27,8 +27,9 @@ fi
 
 # Version à télécharger : signature ad hoc (aucune information de compte développeur dans l'app).
 ./build.sh --adhoc
-rm -f Platine.zip && ditto -c -k --keepParent Platine.app Platine.zip
-gh release create "v$VERSION" Platine.zip --title "Platine $VERSION" --notes "Décompressez, glissez Platine.app dans Applications. Premier lancement : Réglages Système › Confidentialité et sécurité › Ouvrir quand même (app non notarisée). Binaire universel Apple Silicon + Intel, macOS 14.2 ou plus."
+rm -f Platine.zip Platine.zip.sha256 && ditto -c -k --keepParent Platine.app Platine.zip
+shasum -a 256 Platine.zip > Platine.zip.sha256
+gh release create "v$VERSION" Platine.zip Platine.zip.sha256 --title "Platine $VERSION" --notes "Décompressez, glissez Platine.app dans Applications. Premier lancement : Réglages Système › Confidentialité et sécurité › Ouvrir quand même (app non notarisée). Binaire universel Apple Silicon + Intel, macOS 14.2 ou plus."
 
 # Recompiler la version de ce Mac avec votre certificat (autorisations conservées).
 ./build.sh
