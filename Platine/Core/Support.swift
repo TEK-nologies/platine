@@ -1,14 +1,24 @@
 import AppKit
 
 /// Soutien du projet : Platine est gratuite et open source, les dons sont facultatifs.
-/// L'adresse de la page de dons se règle dans `project.yml` (clé `PlatineDonationURL`).
-/// Tant qu'elle est vide, aucun bouton n'apparaît.
+/// L'adresse de la page de dons est écrite dans le code, pas dans un fichier de réglages du paquet :
+/// modifier `Platine.app` après coup ne peut donc pas la dévier. Seuls les sites de la liste blanche
+/// s'ouvrent. (Un fork du code peut bien sûr mettre son propre lien : seules les versions publiées sur
+/// github.com/TEK-nologies/platine/releases sont les nôtres, voir SECURITY.md.)
 enum Support {
-    static var url: URL? { url(from: Bundle.main.object(forInfoDictionaryKey: "PlatineDonationURL") as? String) }
+    /// Page de dons officielle (Ko-fi). L'argent ne passe jamais par l'app.
+    static let official = URL(string: "https://ko-fi.com/teknologie")!
 
-    /// Seule une adresse https complète est acceptée.
+    /// Seuls ces sites peuvent être ouverts depuis l'app.
+    static let allowedHosts: Set<String> = ["ko-fi.com", "github.com"]
+
+    static var url: URL? { url(from: official.absoluteString) }
+
+    /// Seule une adresse https complète, sur un site de la liste blanche, est acceptée.
     static func url(from string: String?) -> URL? {
-        guard let string, let url = URL(string: string), url.scheme == "https", url.host() != nil else { return nil }
+        guard let string, let url = URL(string: string), url.scheme == "https",
+              url.user == nil, url.password == nil, url.port == nil,
+              let host = url.host()?.lowercased(), allowedHosts.contains(host) else { return nil }
         return url
     }
 

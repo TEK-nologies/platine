@@ -94,9 +94,33 @@ Tests: `xcodebuild -project Platine.xcodeproj -scheme Platine -derivedDataPath b
 
 ## Support
 
-Platine is free and open source, and will stay that way. If you like it: star the repository, tell a friend, or open an
+Platine is free and open source, and will stay that way. The only official builds are on [Releases](../../releases) (see [SECURITY.md](SECURITY.md)); the app only ever opens Ko-fi and GitHub. If you like it: star the repository, tell a friend, or open an
 [issue](../../issues) with a bug or an idea. **Settings › Support Platine** in the app has the same links (and a way to
 leave a tip on [Ko-fi](https://ko-fi.com/teknologie)).
+
+## How Platine compares
+
+Compared with [Boring Notch](https://github.com/TheBoredTeam/boring.notch), the most popular free notch app (checked on its
+GitHub page and README, December 2026). We only list what we could verify; if something is out of date, open an
+[issue](../../issues).
+
+| | Platine | Boring Notch |
+|---|---|---|
+| Price, account, tracking | Free, no account, no tracking | Free, no account |
+| License | MIT | GPL-3.0 |
+| Music in the notch, calendar, shelf + AirDrop, mirror | Yes | Yes |
+| Music **on the desktop** (10 original players, 4 finishes) | Yes | Not in its feature list |
+| Time-synced lyrics (5 styles, word-by-word karaoke, auto-sync) | Yes | Not in its feature list |
+| Music on the **lock screen** | Yes (experimental) | Listed as planned |
+| Weather, timer and stopwatch in the island | Yes | Weather listed as planned |
+| Face Unlock with the webcam | Yes (experimental) | No |
+| Languages | English, French, Spanish | Community translations (Crowdin) |
+| What it sends over the network | Listed in [Privacy](#privacy) | See its repository |
+
+**Where others are ahead:** Boring Notch has far more users and contributors (about 11,000 stars, against a brand-new
+project here), a longer history, and a polished installer. Platine is young and not notarized by Apple. We think the
+honest pitch is not "the best" but "the one that puts your music everywhere on the Mac, with nothing hidden": the code,
+the network requests and the security limits are all written down in this page.
 
 ## Permissions
 

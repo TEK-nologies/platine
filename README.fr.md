@@ -96,6 +96,30 @@ Platine est gratuite et open source, et le restera. Si elle vous plaît : une é
 [issue](../../issues) avec un défaut ou une idée. **Réglages › Soutenir Platine** propose les mêmes liens dans l'app
 (et de quoi laisser un pourboire sur [Ko-fi](https://ko-fi.com/teknologie)).
 
+## Comparaison
+
+Face à [Boring Notch](https://github.com/TheBoredTeam/boring.notch), l'appli d'encoche gratuite la plus populaire
+(vérifié sur sa page GitHub et son README, décembre 2026). Nous ne listons que ce que nous avons pu vérifier ; si quelque
+chose est dépassé, ouvrez une [issue](../../issues).
+
+| | Platine | Boring Notch |
+|---|---|---|
+| Prix, compte, pistage | Gratuite, sans compte, sans pistage | Gratuite, sans compte |
+| Licence | MIT | GPL-3.0 |
+| Musique dans l'encoche, agenda, étagère + AirDrop, miroir | Oui | Oui |
+| Musique **sur le bureau** (10 appareils originaux, 4 finitions) | Oui | Absent de sa liste de fonctions |
+| Paroles synchronisées (5 styles, karaoké mot à mot, calage auto) | Oui | Absent de sa liste de fonctions |
+| Musique sur l'**écran verrouillé** | Oui (expérimental) | Indiqué « prévu » |
+| Météo, minuteur et chronomètre dans l'île | Oui | Météo indiquée « prévue » |
+| Face Unlock avec la webcam | Oui (expérimental) | Non |
+| Langues | Anglais, français, espagnol | Traductions communautaires (Crowdin) |
+| Ce qui part sur le réseau | Détaillé dans [Confidentialité](#vie-privée) | Voir son dépôt |
+
+**Là où les autres sont devant :** Boring Notch a beaucoup plus d'utilisateurs et de contributeurs (environ 11 000 étoiles,
+contre un projet tout neuf ici), plus d'historique et un installeur soigné. Platine est jeune et n'est pas notarisée par
+Apple. Notre argument honnête n'est pas « la meilleure » mais « celle qui met votre musique partout sur le Mac, sans rien
+cacher » : le code, les requêtes réseau et les limites de sécurité sont écrits sur cette page.
+
 ## Autorisations
 
 Platine ne demande que ce que vous utilisez. Tout se gère dans **Réglages › Autorisations** : chaque bouton fait

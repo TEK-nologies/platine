@@ -98,6 +98,30 @@ Platine es gratuita y de código abierto, y lo seguirá siendo. Si te gusta: dal
 ella a un amigo o abre una [issue](../../issues) con un fallo o una idea. **Ajustes › Apoyar Platine** en la app tiene
 los mismos enlaces (y una forma de dejar una propina en [Ko-fi](https://ko-fi.com/teknologie)).
 
+## Comparación
+
+Frente a [Boring Notch](https://github.com/TheBoredTeam/boring.notch), la app de notch gratuita más popular
+(comprobado en su página de GitHub y su README, diciembre de 2026). Solo listamos lo que pudimos verificar; si algo
+está desfasado, abre una [issue](../../issues).
+
+| | Platine | Boring Notch |
+|---|---|---|
+| Precio, cuenta, rastreo | Gratis, sin cuenta, sin rastreo | Gratis, sin cuenta |
+| Licencia | MIT | GPL-3.0 |
+| Música en el notch, calendario, estante + AirDrop, espejo | Sí | Sí |
+| Música **en el escritorio** (10 reproductores originales, 4 acabados) | Sí | No figura en su lista de funciones |
+| Letras sincronizadas (5 estilos, karaoke palabra a palabra, ajuste auto) | Sí | No figura en su lista de funciones |
+| Música en la **pantalla bloqueada** | Sí (experimental) | Indicado como “previsto” |
+| Tiempo, temporizador y cronómetro en la isla | Sí | Tiempo indicado como “previsto” |
+| Face Unlock con la webcam | Sí (experimental) | No |
+| Idiomas | Inglés, francés, español | Traducciones de la comunidad (Crowdin) |
+| Qué sale a la red | Detallado en [Privacidad](#privacidad) | Véase su repositorio |
+
+**Donde otros van por delante:** Boring Notch tiene muchos más usuarios y colaboradores (unas 11 000 estrellas, frente a
+un proyecto recién nacido aquí), más historia y un instalador pulido. Platine es joven y no está notarizada por Apple.
+Nuestro argumento honesto no es “la mejor” sino “la que pone tu música en todo el Mac, sin esconder nada”: el código, las
+peticiones de red y los límites de seguridad están escritos en esta página.
+
 ## Permisos
 
 Platine solo pide lo que usas. Todo se gestiona en **Ajustes › Permisos**: cada botón muestra la petición de macOS, o
