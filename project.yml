@@ -25,10 +25,10 @@ targets:
       properties:
         CFBundleDisplayName: Platine
         CFBundleDevelopmentRegion: fr
-        CFBundleLocalizations: [fr, en]
+        CFBundleLocalizations: [fr, en, es]
         PlatineDonationURL: "https://ko-fi.com/teknologie"   # page de dons (https://…) ; vide = pas de bouton
-        CFBundleShortVersionString: "1.4.1"
-        CFBundleVersion: "6"
+        CFBundleShortVersionString: "1.4.2"
+        CFBundleVersion: "7"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.music
         NSHumanReadableCopyright: Projet open source indépendant (licence MIT).

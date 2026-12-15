@@ -7,7 +7,7 @@ Your music in the notch, on the desktop and on the lock screen of your Mac.<br>
 Free, open source, no account, no tracking.
 </p>
 
-<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
+<p align="center"><b>English</b> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
 
 <p align="center"><img src="docs/appareils.gif" width="480" alt="Platine's players in motion: turntable, cassette, radio, CD, reel-to-reel, jukebox…"></p>
 
@@ -29,7 +29,7 @@ macOS 14.2 or later · Apple Silicon and Intel · Spotify, Apple Music and YouTu
 > and contains no code, images or resources from any other app. Showing music in the notch is an idea many apps share
 > (see [Inspirations](#inspirations)); how Platine works is explained below, file by file.
 >
-> **Languages:** English and French.
+> **Languages:** English, French and Spanish (the app follows your Mac's language).
 
 ## What it does
 

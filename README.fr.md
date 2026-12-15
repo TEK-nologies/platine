@@ -7,7 +7,7 @@ Votre musique dans l'encoche, sur le bureau et sur l'écran verrouillé du Mac.<
 Gratuit, open source, sans compte ni pistage.
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>Français</b></p>
+<p align="center"><a href="README.md">English</a> · <b>Français</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center"><img src="docs/appareils.gif" width="480" alt="Les lecteurs de Platine en mouvement : platine, cassette, radio, CD, magnétophone, juke-box…"></p>
 
