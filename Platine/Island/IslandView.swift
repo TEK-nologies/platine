@@ -281,7 +281,7 @@ struct IslandRootView: View {
 
     /// Onglets : simples symboles, l'actif en blanc sur une pastille discrète (pas de gros boutons).
     private var tabPicker: some View {
-        HStack(spacing: 2) {
+        GlassGroup(spacing: 4) { HStack(spacing: 2) {
             ForEach(IslandTab.enabled) { tab in
                 Button { state.tab = tab } label: {
                     Image(systemName: tab.symbol)
@@ -290,7 +290,7 @@ struct IslandRootView: View {
                         .frame(width: 26, height: 20)
                         .background {
                             if currentTab == tab {
-                                Capsule().fill(.white.opacity(0.14)).matchedGeometryEffect(id: "tab", in: tabNamespace)
+                                GlassCapsule().matchedGeometryEffect(id: "tab", in: tabNamespace)
                             }
                         }
                         .contentShape(Rectangle())
@@ -299,7 +299,7 @@ struct IslandRootView: View {
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(currentTab == tab ? [.isSelected] : [])
             }
-        }
+        } }
         .accessibilityElement(children: .contain)
     }
 
